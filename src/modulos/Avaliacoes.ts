@@ -10,6 +10,11 @@ export function validarAvaliacao(d: Dados, banco: Banco, usuario: Usuario, fonte
   const disciplinaId = texto(d, 'disciplinaId');
   banco.buscar('disciplinas', disciplinaId, usuario);
   const notaMaxima = numero(d, 'notaMaxima', 0.01);
+  // Mensagem com o limite, no lugar do genérico "Confira o campo".
+  const maxima = notaMaxima.toLocaleString('pt-BR');
+  for (const [campo, rotulo] of [['nota', 'nota obtida'], ['mediaEscolar', 'média escolar']] as const)
+    if (typeof d[campo] === 'number' && (d[campo] > notaMaxima || d[campo] < 0))
+      throw new ErroCadastro(`A ${rotulo} deve ficar entre 0 e a nota máxima (${maxima}).`);
   const nota = numero(d, 'nota', 0, notaMaxima);
   const mediaEscolar = numero(d, 'mediaEscolar', 0, notaMaxima);
   const conteudos = texto(d, 'conteudos', false)

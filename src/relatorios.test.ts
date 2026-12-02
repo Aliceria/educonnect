@@ -249,7 +249,7 @@ test('relatório financeiro consolida recebido, em aberto e vencido', () => {
     assert.match(resumo, /Em aberto: R\$\s350,00 \(2\)/);
     assert.match(resumo, /Vencido: R\$\s150,00 \(1\)/);
     assert.match(resumo, /Total previsto: R\$\s450,00/);
-    assert.match(resumo, /2 lançamento\(s\) pendente\(s\) de 3/);
+    assert.match(resumo, /2 lançamentos pendentes de 3/);
 
     const pendentes = gerar('pendentes');
     assert.equal(pendentes.linhas.length, 2);
@@ -259,6 +259,8 @@ test('relatório financeiro consolida recebido, em aberto e vencido', () => {
     assert.equal(janeiro.linhas.length, 1);
     assert.equal(janeiro.linhas[0][0], '01/2026');
     assert.match(janeiro.linhas[0][1], /R\$\s?100,00/);
+    // O resumo do faturamento só mostra o que foi recebido, sem "em aberto" zerado.
+    assert.deepEqual(janeiro.resumo, ['Recebimentos no período: 1', 'Total recebido: R$ 100,00']);
   } finally {
     banco.fechar();
   }

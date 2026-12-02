@@ -29,6 +29,18 @@ export function responderPrivacidade(banco: Banco, usuario: Usuario, id: string,
     Number(d.versao),
   );
 }
+// Conta de professor sem telefone próprio mostra o contato do cadastro de professor,
+// para "Meus dados" não dizer "Não informado" logo acima do telefone do cadastro.
+function telefoneDoProfessor(banco: Banco, professorId: string) {
+  if (!professorId) return '';
+  try {
+    const linha = banco.db.prepare('SELECT cadastro FROM professores WHERE id=?').get(professorId);
+    return linha ? String(JSON.parse(String(linha.cadastro)).contato ?? '') : '';
+  } catch {
+    return '';
+  }
+}
+
 export function meusDados(banco: Banco, usuario: Usuario) {
   const portal = ['Aluno', 'Responsável'].includes(usuario.perfil);
   const vinculados = (tipo: string) =>
@@ -50,7 +62,7 @@ export function meusDados(banco: Banco, usuario: Usuario) {
   const materiais = historicoMateriais.filter(material => material.disponivel)
     .map(material => ({ ...material, ...material.atual }));
   return {
-    usuario,
+    usuario: { ...usuario, telefone: usuario.telefone || telefoneDoProfessor(banco, usuario.professorId) },
     solicitacoes: banco.listar('solicitacoes', usuario),
     aluno: aluno
       ? Object.fromEntries(

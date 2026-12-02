@@ -7,14 +7,21 @@ import { ErroCadastro } from './Professores.ts';
 const chave = (nome: string) =>
   nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 
+// Chave sem acento e caixa → nome como está gravado no catálogo.
 function nomesNoCatalogo(banco: Banco, exceto = '') {
-  return new Set(
+  return new Map(
     banco.db
       .prepare("SELECT id,dados FROM registros WHERE tipo='disciplinas' AND id<>?")
       .all(exceto)
-      .map((r) => chave(String(JSON.parse(String(r.dados)).nome ?? ''))),
+      .map((r) => {
+        const nome = String(JSON.parse(String(r.dados)).nome ?? '');
+        return [chave(nome), nome] as const;
+      }),
   );
 }
+
+// "química" vira "Química"; siglas e nomes já escritos com maiúsculas ficam como estão.
+const comInicialMaiuscula = (nome: string) => nome.charAt(0).toLocaleUpperCase('pt-BR') + nome.slice(1);
 
 // Disciplinas informadas no cadastro do professor entram no catálogo, sem duplicar nomes.
 export function garantirDisciplinas(banco: Banco, nomes: string[], autor: Usuario) {
@@ -22,15 +29,15 @@ export function garantirDisciplinas(banco: Banco, nomes: string[], autor: Usuari
   for (const nome of nomes) {
     const k = chave(nome);
     if (!k || existentes.has(k)) continue;
-    existentes.add(k);
-    banco.salvar('disciplinas', { nome: nome.trim(), descricao: '', status: 'Ativa' }, autor);
+    existentes.set(k, nome);
+    banco.salvar('disciplinas', { nome: comInicialMaiuscula(nome.trim()), descricao: '', status: 'Ativa' }, autor);
   }
 }
 
 export function validarDisciplina(d: Dados, banco: Banco, id?: string) {
-  const nome = texto(d, 'nome', true, 100);
-  if (nomesNoCatalogo(banco, id ?? '').has(chave(nome)))
-    throw new ErroCadastro(`A disciplina ${nome} já está no catálogo.`, 409);
+  const nome = comInicialMaiuscula(texto(d, 'nome', true, 100));
+  const existente = nomesNoCatalogo(banco, id ?? '').get(chave(nome));
+  if (existente) throw new ErroCadastro(`A disciplina ${existente} já está no catálogo.`, 409);
   return {
     nome,
     descricao: texto(d, 'descricao', false),

@@ -87,7 +87,10 @@ test('disciplinas do professor entram no catálogo sem duplicar', () => {
     garantirDisciplinas(banco, ['Matemática', 'Física', 'matematica'], admin);
     garantirDisciplinas(banco, ['Física'], admin);
     assert.deepEqual(banco.listar('disciplinas', admin).map((d) => d.dados.nome).sort(), ['Física', 'Matemática']);
-    assert.throws(() => validarDisciplina({ nome: 'FISICA', descricao: '', status: 'Ativa' }, banco), /já está no catálogo/);
+    assert.throws(() => validarDisciplina({ nome: 'FISICA', descricao: '', status: 'Ativa' }, banco),
+      /A disciplina Física já está no catálogo/);
+    assert.equal(validarDisciplina({ nome: 'química', descricao: '', status: 'Ativa' }, banco).nome, 'Química');
+    assert.equal(validarDisciplina({ nome: 'ENEM', descricao: '', status: 'Ativa' }, banco).nome, 'ENEM');
   } finally { banco.fechar(); }
 });
 

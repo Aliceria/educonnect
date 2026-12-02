@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Registro } from '../src/banco';
 import { api } from './api';
+import { telefoneBr } from '../src/formato';
 
 type Ficha = { aluno: Registro; registros: Registro[] };
 type SecaoHistorico =
@@ -378,7 +379,15 @@ export default function FichaAluno({
                 <h4>{grupo.secao}</h4>
                 <dl className="ficha-aluno-campos">
                   {grupo.campos.map(([campo, rotulo]) => (
-                    <CampoPerfil key={campo} rotulo={rotulo} valor={ficha.aluno.dados[campo]} />
+                    <CampoPerfil
+                      key={campo}
+                      rotulo={rotulo}
+                      valor={
+                        campo === 'telefone' || campo === 'contatoResponsavel'
+                          ? telefoneBr(ficha.aluno.dados[campo])
+                          : ficha.aluno.dados[campo]
+                      }
+                    />
                   ))}
                 </dl>
               </section>

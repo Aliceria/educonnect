@@ -1,5 +1,30 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
+
+// Nomes como aparecem no menu, no lugar dos nomes internos gravados no histórico.
+const nomesModulo: Record<string, string> = {
+  alunos: 'Alunos',
+  aulas: 'Agenda',
+  planejamentos: 'Planejamento',
+  modelos: 'Modelos de plano de aula',
+  acompanhamentos: 'Acompanhamento',
+  necessidades: 'Necessidades educacionais',
+  pacotes: 'Pacotes de aulas',
+  pagamentos: 'Financeiro',
+  comunicacoes: 'Comunicação',
+  solicitacoes: 'Solicitações (LGPD)',
+  professores: 'Professores',
+  areaProfessor: 'Minha área',
+  disciplinas: 'Disciplinas',
+  conteudos: 'Conteúdos',
+  aprendizados: 'Aprendizado por aluno',
+  materiais: 'Materiais',
+  avaliacoes: 'Avaliações',
+  presencas: 'Presença',
+  relatorios: 'Relatórios',
+  configuracoes: 'Configurações',
+  seguranca: 'Segurança e acesso',
+};
 type Evento = {
   id: number;
   data: string;
@@ -38,29 +63,10 @@ export default function Historico() {
           Módulo
           <select value={modulo} onChange={(e) => setModulo(e.target.value)}>
             <option value="">Todos</option>
-            {[
-              'alunos',
-              'aulas',
-              'planejamentos',
-              'modelos',
-              'acompanhamentos',
-              'necessidades',
-              'pacotes',
-              'pagamentos',
-              'comunicacoes',
-              'solicitacoes',
-              'professores',
-              'disciplinas',
-              'conteudos',
-              'aprendizados',
-              'materiais',
-              'avaliacoes',
-              'presencas',
-              'relatorios',
-              'configuracoes',
-              'seguranca',
-            ].map((m) => (
-              <option key={m}>{m}</option>
+            {Object.entries(nomesModulo).map(([valor, rotulo]) => (
+              <option key={valor} value={valor}>
+                {rotulo}
+              </option>
             ))}
           </select>
         </label>
@@ -95,7 +101,7 @@ export default function Historico() {
               <tr key={e.id}>
                 <td>{new Date(e.data).toLocaleString('pt-BR')}</td>
                 <td>{e.usuario}</td>
-                <td>{e.modulo}</td>
+                <td>{nomesModulo[e.modulo] ?? e.modulo}</td>
                 <td>{e.acao}</td>
                 <td>
                   <details>

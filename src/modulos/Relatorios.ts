@@ -6,7 +6,7 @@ import type { Aluno, Fontes } from '../integracao.ts';
 import { calcularFrequencia } from './Presenca.ts';
 import { ErroCadastro } from './Professores.ts';
 import { podeAcessar, podeGerarRelatorio, relatoriosPorAluno } from '../permissoes.ts';
-import { dataBr, horasBr, porcentagem, plural } from '../formato.ts';
+import { dataBr, horasBr, porcentagem, plural, telefoneBr } from '../formato.ts';
 
 export const tiposRelatorio = {
   individual: 'Relatório individual do aluno',
@@ -257,16 +257,24 @@ export function gerarRelatorio(
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([mes, total]) => [`${mes.slice(5)}/${mes.slice(0, 4)}`, moeda(total)]);
     }
-    rel.resumo.push(
-      `Lançamentos no período: ${pagamentos.length}`,
-      `Recebido: ${moeda(somar((p) => p.status === 'Recebido'))} (${recebidos.length})`,
-      `Em aberto: ${moeda(somar((p) => p.status !== 'Recebido'))} (${emAberto.length})`,
-      `Vencido: ${moeda(somar((p) => p.status === 'Vencido'))} (${vencidos.length})`,
-      `Total previsto: ${moeda(somar(() => true))}`,
-      emAberto.length
-        ? `Situação financeira: ${emAberto.length} lançamento(s) pendente(s) de ${pagamentos.length}.`
-        : 'Situação financeira: sem pendências no período.',
-    );
+    if (tipo === 'faturamento') {
+      // Faturamento só conta o que entrou; em aberto e vencido ficariam sempre zerados aqui e confundiam.
+      rel.resumo.push(
+        `Recebimentos no período: ${recebidos.length}`,
+        `Total recebido: ${moeda(somar(() => true))}`,
+      );
+      rel.avisos.push('Valores ainda não recebidos aparecem nos relatórios Financeiro e Pagamentos pendentes.');
+    } else
+      rel.resumo.push(
+        `Lançamentos no período: ${pagamentos.length}`,
+        `Recebido: ${moeda(somar((p) => p.status === 'Recebido'))} (${recebidos.length})`,
+        `Em aberto: ${moeda(somar((p) => p.status !== 'Recebido'))} (${emAberto.length})`,
+        `Vencido: ${moeda(somar((p) => p.status === 'Vencido'))} (${vencidos.length})`,
+        `Total previsto: ${moeda(somar(() => true))}`,
+        emAberto.length
+          ? `Situação financeira: ${plural(emAberto.length, 'lançamento pendente', 'lançamentos pendentes')} de ${pagamentos.length}.`
+          : 'Situação financeira: sem pendências no período.',
+      );
     if (!ref.pagamentos.length)
       rel.avisos.push('Nenhum pagamento cadastrado para este acesso.');
   }
@@ -316,7 +324,7 @@ function fichaAluno(banco: Banco, aluno: Aluno) {
         ? `${aluno.responsavel} (${aluno.parentesco})`
         : aluno.responsavel,
     ],
-    ['Contato do responsável', aluno.contatoResponsavel],
+    ['Contato do responsável', telefoneBr(aluno.contatoResponsavel)],
     ['E-mail do responsável', aluno.emailResponsavel],
     ['Professor responsável', nomeProfessor],
   ];
