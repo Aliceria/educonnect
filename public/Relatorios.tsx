@@ -197,7 +197,7 @@ export default function Relatorios() {
                 <thead>
                   <tr>
                     {resultado.colunas.map((c) => (
-                      <th key={c}>{c}</th>
+                      <th scope="col" key={c}>{c}</th>
                     ))}
                   </tr>
                 </thead>

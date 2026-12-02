@@ -83,11 +83,11 @@ export default function Historico() {
         <table>
           <thead>
             <tr>
-              <th>Data</th>
-              <th>Usuário</th>
-              <th>Módulo</th>
-              <th>Ação</th>
-              <th>Detalhes</th>
+              <th scope="col">Data</th>
+              <th scope="col">Usuário</th>
+              <th scope="col">Módulo</th>
+              <th scope="col">Ação</th>
+              <th scope="col">Detalhes</th>
             </tr>
           </thead>
           <tbody>

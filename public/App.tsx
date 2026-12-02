@@ -6,7 +6,8 @@ import Pagamentos from './Pagamentos';
 import Comunicacao from './Comunicacao';
 import AreaProfessor from './AreaProfessor';
 import Dashboard from './Dashboard';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Acessibilidade from './acessibilidade/Acessibilidade';
 import type { Usuario } from '../src/banco';
 import { api } from './api';
 import Professores from './Professores';
@@ -45,6 +46,19 @@ export default function App() {
   const [selecionado, setSelecionado] = useState('dashboard');
   const [visitados, setVisitados] = useState<string[]>([]);
   const [aviso, setAviso] = useState('');
+  const navegou = useRef(false);
+  // Ao trocar de módulo pelo menu, leva o foco ao título da tela para teclado e leitores de tela.
+  useEffect(() => {
+    if (!navegou.current) return;
+    navegou.current = false;
+    requestAnimationFrame(() => {
+      const titulo = document.querySelector<HTMLElement>(`[data-modulo="${selecionado}"] h2`) ??
+        document.getElementById('conteudo');
+      if (!titulo) return;
+      if (titulo.tabIndex < 0) titulo.setAttribute('tabindex', '-1');
+      titulo.focus();
+    });
+  }, [selecionado]);
   function entrar(u: Usuario) {
     setUsuario(u);
     setAviso('');
@@ -114,30 +128,41 @@ export default function App() {
     { nome: 'Acompanhamento', ids: ['avaliacoes', 'presenca', 'relatorios'] },
     { nome: 'Sistema', ids: ['configuracoes', 'seguranca', 'historico'] },
   ];
-  const marca = (
+  // Nas telas de entrada e do portal a marca é o título principal (h1); no sistema, o h1 é o módulo atual.
+  const marca = (titulo: boolean) => (
     <div className="marca">
-      <strong>EduConnect</strong>
+      {titulo ? <h1 className="marca-nome">EduConnect</h1> : <strong className="marca-nome">EduConnect</strong>}
       <span>Aulas particulares</span>
     </div>
   );
   if (!usuario)
     return (
-      <main className="acesso">
-        <header>{marca}</header>
-        {aviso && <p role="status">{aviso}</p>}
-        <Entrada onEntrar={entrar} />
-      </main>
+      <div className="acesso">
+        <header className="cabecalho">
+          {marca(true)}
+          <Acessibilidade />
+        </header>
+        <main>
+          {aviso && <p role="status">{aviso}</p>}
+          <Entrada onEntrar={entrar} />
+        </main>
+      </div>
     );
   if (['Aluno', 'Responsável'].includes(usuario.perfil))
     return (
-      <main className="acesso portal">
+      <div className="acesso portal">
         <header className="cabecalho">
-          {marca}
-          <Notificacoes key={usuario.id} />
-          <button onClick={() => void sair()}>Sair</button>
+          {marca(true)}
+          <div className="cabecalho-acoes">
+            <Notificacoes key={usuario.id} />
+            <Acessibilidade />
+            <button type="button" onClick={() => void sair()}>Sair</button>
+          </div>
         </header>
-        <AreaProfessor />
-      </main>
+        <main id="conteudo" tabIndex={-1}>
+          <AreaProfessor />
+        </main>
+      </div>
     );
   return (
     <div className="aplicacao">
@@ -145,19 +170,21 @@ export default function App() {
         Ir para o conteúdo
       </a>
       <aside className="lateral">
-        {marca}
+        {marca(false)}
         <nav aria-label="Módulos">
-          {grupos.map((g) => {
+          {grupos.map((g, indice) => {
             const itens = permitidos.filter((m) => g.ids.includes(m.id));
             return (
               itens.length > 0 && (
-                <div className="grupo-menu" key={g.nome}>
-                  <p>{g.nome}</p>
+                <div className="grupo-menu" key={g.nome} role="group" aria-labelledby={`grupo-menu-${indice}`}>
+                  <p id={`grupo-menu-${indice}`}>{g.nome}</p>
                   {itens.map((m) => (
                     <button
+                      type="button"
                       key={m.id}
-                      aria-pressed={selecionado === m.id}
+                      aria-current={selecionado === m.id ? 'page' : undefined}
                       onClick={() => {
+                        navegou.current = selecionado !== m.id;
                         setSelecionado(m.id);
                         setVisitados((v) => (v.includes(m.id) ? v : [...v, m.id]));
                       }}
@@ -184,15 +211,16 @@ export default function App() {
             <strong>{usuario.nome}</strong>
             <small>{usuario.perfil}</small>
           </div>
-          <button onClick={() => void sair().catch(() => setAviso('Sessão encerrada localmente.'))}>
+          <button type="button" onClick={() => void sair().catch(() => setAviso('Sessão encerrada localmente.'))}>
             Sair
           </button>
         </div>
       </aside>
       <div className="area-principal">
         <header className="topo">
-          <span>{modulos.find((m) => m.id === selecionado)?.nome ?? 'EduConnect'}</span>
+          <h1 className="topo-titulo">{modulos.find((m) => m.id === selecionado)?.nome ?? 'EduConnect'}</h1>
           <Notificacoes key={usuario.id} />
+          <Acessibilidade />
           <time dateTime={new Date().toISOString().slice(0, 10)}>
             {new Date().toLocaleDateString('pt-BR', {
               day: 'numeric',
@@ -211,6 +239,7 @@ export default function App() {
               return (
                 <section
                   className="pagina-modulo"
+                  data-modulo={m.id}
                   key={m.id}
                   hidden={selecionado !== m.id}
                   aria-label={m.nome}

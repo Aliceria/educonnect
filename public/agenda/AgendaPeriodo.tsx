@@ -260,7 +260,7 @@ export default function AgendaPeriodo({
         </label>
       </div>
       <p role="status">{formatarData(inicio)} a {formatarData(fim)}</p>
-      <div className="agenda-legenda" aria-label="Legenda de status">
+      <div className="agenda-legenda" role="group" aria-label="Legenda de status">
         {etiquetasDisponiveis.map((status) => (
           <span key={status} className={`agenda-status ${classeStatus(status)}`}>{status}</span>
         ))}
@@ -342,7 +342,7 @@ export default function AgendaPeriodo({
               </div>
               <ul>
                 {membros.map((membro) => (
-                  <li key={membro}>{membro}<button type="button" onClick={() => setMembros(membros.filter((item) => item !== membro))}>Remover</button></li>
+                  <li key={membro}>{membro}<button type="button" aria-label={`Remover membro ${membro}`} onClick={() => setMembros(membros.filter((item) => item !== membro))}>Remover</button></li>
                 ))}
               </ul>
             </fieldset>
@@ -374,7 +374,7 @@ export default function AgendaPeriodo({
                       />
                       {item.texto}
                     </label>
-                    <button type="button" onClick={() => setChecklist(checklist.filter((atual) => atual.id !== item.id))}>Remover</button>
+                    <button type="button" aria-label={`Remover item ${item.texto}`} onClick={() => setChecklist(checklist.filter((atual) => atual.id !== item.id))}>Remover</button>
                   </li>
                 ))}
               </ul>

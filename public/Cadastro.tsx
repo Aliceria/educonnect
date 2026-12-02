@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useId, useState, useRef } from 'react';
 import type { ReactNode, FormEvent } from 'react';
 import { api } from './api';
 import type { Registro, Dados } from '../src/banco';
@@ -61,6 +61,7 @@ export default function Cadastro({
   const [ocupado, setOcupado] = useState(false);
   const [busca, setBusca] = useState('');
   const salvando = useRef(false);
+  const idBase = useId();
   const consulta = useRef(0);
   async function carregar() {
     const atual = ++consulta.current;
@@ -194,7 +195,7 @@ export default function Cadastro({
     <div className="cadastro">
       <div className="cabecalho">
         <h3>{titulo}</h3>
-        <button disabled={ocupado || !!form} onClick={() => abrir()}>
+        <button type="button" disabled={ocupado || !!form} onClick={() => abrir()}>
           Novo registro
         </button>
       </div>
@@ -226,12 +227,23 @@ export default function Cadastro({
                     (!c.depende || r.dados?.[c.depende] === form[c.depende]) &&
                     r.id !== editando?.id,
                 );
+                const ajudas = [
+                  c.tipo === 'telefone' && avisoTelefone,
+                  c.nomePessoa && avisoNome,
+                  c.ajuda,
+                  c.fonte && opcoes.length === 0 &&
+                    'Nenhuma opção disponível. Cadastre os dados primeiro ou conecte a fonte correta.',
+                ].filter((t): t is string => !!t);
+                const descricao = ajudas.length
+                  ? ajudas.map((_, i) => `${idBase}-${c.nome}-ajuda-${i}`).join(' ')
+                  : undefined;
                 return (
-                  <label key={c.nome}>
-                    {c.rotulo}
-                    {obrigatorio && ' *'}
+                  <div className="campo" key={c.nome}>
+                  <label>
+                    <span>{c.rotulo}{obrigatorio && <span aria-hidden="true"> *</span>}</span>
                     {c.fonte || c.opcoes ? (
                       <select
+                        aria-describedby={descricao}
                         required={obrigatorio}
                         multiple={c.tipo === 'multiplo'}
                         value={c.tipo === 'multiplo' ? valor.split(',').filter(Boolean) : valor}
@@ -258,6 +270,7 @@ export default function Cadastro({
                       </select>
                     ) : c.tipo === 'area' ? (
                       <textarea
+                        aria-describedby={descricao}
                         required={obrigatorio}
                         maxLength={2000}
                         value={valor}
@@ -265,6 +278,7 @@ export default function Cadastro({
                       />
                     ) : (
                       <input
+                        aria-describedby={descricao}
                         required={obrigatorio}
                         type={
                           c.tipo === 'numero'
@@ -301,16 +315,11 @@ export default function Cadastro({
                         }}
                       />
                     )}
-                    {c.tipo === 'telefone' && <small>{avisoTelefone}</small>}
-                    {c.nomePessoa && <small>{avisoNome}</small>}
-                    {c.ajuda && <small>{c.ajuda}</small>}
-                    {c.fonte && opcoes.length === 0 && (
-                      <small>
-                        Nenhuma opção disponível. Cadastre os dados primeiro ou conecte a fonte
-                        correta.
-                      </small>
-                    )}
                   </label>
+                  {ajudas.map((texto, i) => (
+                    <small key={i} id={`${idBase}-${c.nome}-ajuda-${i}`}>{texto}</small>
+                  ))}
+                  </div>
                 );
               })}
             </div>
@@ -329,7 +338,7 @@ export default function Cadastro({
           Buscar
           <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} />
         </label>
-        <button disabled={ocupado || !!form} onClick={carregar}>
+        <button type="button" disabled={ocupado || !!form} onClick={() => void carregar()}>
           Atualizar
         </button>
       </div>
@@ -342,27 +351,36 @@ export default function Cadastro({
             <thead>
               <tr>
                 {campos.slice(0, 5).map((c) => (
-                  <th key={c.nome}>{c.rotulo}</th>
+                  <th scope="col" key={c.nome}>{c.rotulo}</th>
                 ))}
-                <th>Ações</th>
+                <th scope="col">Ações</th>
               </tr>
             </thead>
             <tbody>
-              {filtrados.map((r) => (
+              {filtrados.map((r) => {
+                // Identifica a linha para leitores de tela: "Editar" sozinho não diz qual registro.
+                const resumo = mostrar(campos[0], r.dados[campos[0].nome]) || 'registro';
+                return (
                 <tr key={r.id}>
-                  {campos.slice(0, 5).map((c) => (
-                    <td key={c.nome}>{mostrar(c, r.dados[c.nome])}</td>
-                  ))}
+                  {campos.slice(0, 5).map((c, i) =>
+                    i === 0 ? (
+                      <th scope="row" key={c.nome}>{mostrar(c, r.dados[c.nome])}</th>
+                    ) : (
+                      <td key={c.nome}>{mostrar(c, r.dados[c.nome])}</td>
+                    ),
+                  )}
                   <td>
-                    <div className="acoes">
-                      <button disabled={ocupado || !!form} onClick={() => abrir(r)}>
+                    <div className="acoes" role="group" aria-label={`Ações: ${resumo}`}>
+                      <button type="button" disabled={ocupado || !!form} onClick={() => abrir(r)}
+                        aria-label={`Editar ${resumo}`}>
                         Editar
                       </button>
                       {acoes?.(r)}
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

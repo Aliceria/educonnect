@@ -33,7 +33,7 @@ export default function Comunicacao() {
       {link && (
         <p>
           <a href={link} target="_blank" rel="noreferrer">
-            Abrir aplicativo de mensagem
+            Abrir aplicativo de mensagem<span className="somente-leitor"> (abre em nova aba)</span>
           </a>
         </p>
       )}

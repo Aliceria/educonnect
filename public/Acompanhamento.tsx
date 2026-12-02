@@ -21,7 +21,7 @@ function GraficoEvolucao({ registros }: { registros: Registro[] }) {
           <div
             className="acompanhamento-grafico"
             role="img"
-            aria-label="Gráfico das últimas notas de zero a dez"
+            aria-label={`Gráfico das últimas notas de zero a dez: ${avaliacoes.map((r) => `${String(r.dados.disciplina ?? '')} ${String(r.dados.data ?? '').slice(0, 10)} nota ${Math.min(10, Math.max(0, Number(r.dados.nota))).toLocaleString('pt-BR')}`).join('; ')}.`}
           >
             {avaliacoes.map((registro) => {
               const nota = Math.min(10, Math.max(0, Number(registro.dados.nota)));

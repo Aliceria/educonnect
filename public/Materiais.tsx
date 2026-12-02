@@ -222,8 +222,8 @@ export default function Materiais() {
                 <dt>Aula</dt><dd>{aula ? dataHora(aula.data) : 'Sem aula associada'}</dd>
                 <dt>Arquivo</dt><dd>{material.anexo ? material.anexo.nome + ' (' + (material.anexo.tamanho / 1024).toFixed(1) + ' KB)' : 'Nenhum arquivo anexado'}</dd>
               </dl>
-              {material.anexo && <p><a href={'/api/materiais/' + material.id + '/anexo'} target="_blank" rel="noreferrer">Abrir arquivo</a></p>}
-              {!!material.dados.link && <p><a href={String(material.dados.link)} target="_blank" rel="noreferrer">Abrir link externo</a></p>}
+              {material.anexo && <p><a href={'/api/materiais/' + material.id + '/anexo'} target="_blank" rel="noreferrer">Abrir arquivo<span className="somente-leitor"> (abre em nova aba)</span></a></p>}
+              {!!material.dados.link && <p><a href={String(material.dados.link)} target="_blank" rel="noreferrer">Abrir link externo<span className="somente-leitor"> (abre em nova aba)</span></a></p>}
               <p className="material-compartilhado">{compartilhados.length
                 ? 'Já compartilhado — ' + new Set(compartilhados.map(h => h.alunoId)).size + ' aluno(s)'
                 : 'Ainda não compartilhado'}</p>

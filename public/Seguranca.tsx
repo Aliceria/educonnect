@@ -319,7 +319,8 @@ export default function Seguranca() {
               </label>
             </div>
             {form.perfil === 'Professor' ? <>
-            <h4>Módulos permitidos</h4>
+            <fieldset className="permissoes-grupo">
+            <legend>Módulos permitidos</legend>
             <p>Pagamentos exige também a permissão de dados financeiros. Relatórios respeitam os módulos liberados.</p>
             <div className="permissoes">
               {permissoes.map((p) => (
@@ -340,6 +341,7 @@ export default function Seguranca() {
                 </label>
               ))}
             </div>
+            </fieldset>
             </> : <p>{form.perfil === 'Administrador'
               ? 'O administrador tem acesso a todos os módulos e ao gerenciamento de usuários.'
               : 'Aluno e responsável acessam somente sua área e os materiais compartilhados para o aluno vinculado.'}</p>}
@@ -360,11 +362,11 @@ export default function Seguranca() {
         <table>
           <thead>
             <tr>
-              <th>Nome</th>
-              <th>E-mail</th>
-              <th>Perfil</th>
-              <th>Status</th>
-              <th>Ações</th>
+              <th scope="col">Nome</th>
+              <th scope="col">E-mail</th>
+              <th scope="col">Perfil</th>
+              <th scope="col">Status</th>
+              <th scope="col">Ações</th>
             </tr>
           </thead>
           <tbody>

@@ -130,7 +130,7 @@ export default function AreaProfessor() {
                 {String(a.data)} às {String(a.hora)} — {String(a.status)}{' '}
                 {Boolean(a.link) && (
                   <a href={String(a.link)} target="_blank" rel="noreferrer">
-                    Videochamada
+                    Videochamada<span className="somente-leitor"> (abre em nova aba)</span>
                   </a>
                 )}
               </p>
@@ -143,12 +143,12 @@ export default function AreaProfessor() {
 
           <section className="cadastro">
             <div className="cabecalho"><h3>Materiais compartilhados</h3>
-              <button onClick={carregar}>Atualizar materiais</button></div>
+              <button type="button" onClick={carregar}>Atualizar materiais</button></div>
 
             {dados.materiais.length ? (
               dados.materiais.map((m) => (
                 <article className="material-cartao" key={m.id}>
-                  <h4><a href={`/api/compartilhados/${m.id}`} target="_blank" rel="noreferrer">{m.nome}</a></h4>
+                  <h4><a href={`/api/compartilhados/${m.id}`} target="_blank" rel="noreferrer">{m.nome}<span className="somente-leitor"> (abre em nova aba)</span></a></h4>
                   {m.descricao && <p>{m.descricao}</p>}
                   <p>{m.disciplina}{m.aula ? ' — Aula: ' + new Date(m.aula).toLocaleString('pt-BR') : ''}</p>
                   <p>Compartilhado por {m.autor} em {new Date(m.data).toLocaleString('pt-BR')}.</p>
