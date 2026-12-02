@@ -18,6 +18,10 @@ export type Usuario = {
 };
 export type Registro = { id: string; tipo: string; autorId: string; versao: number; dados: Dados };
 
+// Catálogo compartilhado: disciplinas e conteúdos servem a todos os professores.
+// Qualquer usuário com acesso ao módulo lê; só o autor ou o administrador altera.
+export const tiposCatalogo = ['disciplinas', 'conteudos'];
+
 export function abrirBanco(caminho: string) {
   const db = new DatabaseSync(caminho);
   db.exec(`PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;
@@ -79,7 +83,7 @@ export function abrirBanco(caminho: string) {
   }
   function listar(tipo: string, usuario: Usuario): Registro[] {
     const linhas =
-      usuario.perfil === 'Administrador'
+      usuario.perfil === 'Administrador' || tiposCatalogo.includes(tipo)
         ? db.prepare('SELECT * FROM registros WHERE tipo = ? ORDER BY rowid DESC').all(tipo)
         : db
             .prepare("SELECT * FROM registros WHERE tipo = ? AND CASE WHEN json_extract(dados,'$.professorId') IS NOT NULL THEN json_extract(dados,'$.professorId')=? ELSE autorId=? END ORDER BY rowid DESC")
@@ -95,7 +99,8 @@ export function abrirBanco(caminho: string) {
   function buscar(tipo: string, id: string, usuario: Usuario) {
     const linha = db
       .prepare("SELECT * FROM registros WHERE id=? AND tipo=? AND (?=1 OR CASE WHEN json_extract(dados,'$.professorId') IS NOT NULL THEN json_extract(dados,'$.professorId')=? ELSE autorId=? END)")
-      .get(id, tipo, usuario.perfil === 'Administrador' ? 1 : 0, usuario.professorId, usuario.id);
+      .get(id, tipo, usuario.perfil === 'Administrador' || tiposCatalogo.includes(tipo) ? 1 : 0,
+        usuario.professorId, usuario.id);
     if (!linha) throw new ErroCadastro('Registro não encontrado ou sem permissão.', 404);
     return {
       id: String(linha.id),
@@ -109,6 +114,13 @@ export function abrirBanco(caminho: string) {
     const anterior = id ? buscar(tipo, id, usuario) : undefined;
     if (anterior && anterior.versao !== versao)
       throw new ErroCadastro('Registro alterado em outra janela. Atualize a lista.', 409);
+    if (
+      anterior &&
+      tiposCatalogo.includes(tipo) &&
+      usuario.perfil !== 'Administrador' &&
+      anterior.autorId !== usuario.id
+    )
+      throw new ErroCadastro('Somente quem cadastrou ou o administrador altera este item.', 403);
     const registro = {
       id: id ?? randomUUID(),
       tipo,

@@ -4,10 +4,12 @@ import { alunoDoUsuario } from './Alunos.ts';
 import { ErroCadastro } from './Professores.ts';
 export function validarPacote(d: Dados, banco: Banco, usuario: Usuario, id?: string) {
   const alunoId = texto(d, 'alunoId');
-  const aluno = alunoDoUsuario(banco, usuario, alunoId, true);
+  const alunoAnterior = id ? banco.buscar('pacotes', id, usuario).dados.alunoId : undefined;
+  // Aluno ativo é exigido ao criar ou trocar o aluno; editar o pacote de quem ficou inativo continua possível.
+  const aluno = alunoDoUsuario(banco, usuario, alunoId, alunoAnterior !== alunoId);
   if (
     id &&
-    banco.buscar('pacotes', id, usuario).dados.alunoId !== alunoId &&
+    alunoAnterior !== alunoId &&
     banco.db
       .prepare("SELECT id FROM registros WHERE json_extract(dados,'$.pacoteId')=? LIMIT 1")
       .get(id)

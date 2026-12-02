@@ -25,7 +25,9 @@ function protegerCaminho(caminho: string, diretorio: boolean) {
     return;
   }
 
-  const identidade = execFileSync('whoami.exe', ['/user', '/fo', 'csv', '/nh'], {
+  // Caminhos absolutos: o PATH pode ter outro whoami (ex.: Git Bash) ou um executável malicioso.
+  const sistema = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
+  const identidade = execFileSync(join(sistema, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], {
     encoding: 'utf8',
     windowsHide: true,
   });
@@ -36,7 +38,7 @@ function protegerCaminho(caminho: string, diretorio: boolean) {
   const permissao = diretorio ? '(OI)(CI)F' : 'F';
   const regras = [...new Set(['*S-1-5-18', `*${sid}`])]
     .map((id) => `${id}:${permissao}`);
-  execFileSync('icacls.exe', [caminho, '/inheritance:r', '/grant:r', ...regras], {
+  execFileSync(join(sistema, 'icacls.exe'), [caminho, '/inheritance:r', '/grant:r', ...regras], {
     stdio: 'pipe',
     windowsHide: true,
   });

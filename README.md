@@ -111,10 +111,12 @@ educonnect/
 │   ├── Configuracoes.tsx
 │   ├── Dashboard.tsx
 │   ├── Disciplinas.tsx
+│   ├── FichaAluno.tsx
 │   ├── Historico.tsx
 │   ├── index.html
 │   ├── main.tsx
 │   ├── Materiais.tsx
+│   ├── Notificacoes.tsx
 │   ├── Pagamentos.tsx
 │   ├── Planejamento.tsx
 │   ├── Presenca.tsx
@@ -135,16 +137,22 @@ educonnect/
 │   │   ├── Disciplinas.ts
 │   │   ├── Historico.ts
 │   │   ├── Materiais.ts
+│   │   ├── Notificacoes.ts
 │   │   ├── Pagamentos.ts
 │   │   ├── Planejamento.ts
 │   │   ├── Presenca.ts
 │   │   ├── Professores.ts
 │   │   ├── Relatorios.ts
 │   │   └── Seguranca.ts
-│   ├── agendamento.test.ts
+│   ├── *.test.ts
 │   ├── banco.ts
+│   ├── disciplina.ts
 │   ├── integracao.ts
-│   └── servidor.ts
+│   ├── nome.ts
+│   ├── permissoes.ts
+│   ├── serie.ts
+│   ├── servidor.ts
+│   └── telefone.ts
 ├── .gitignore
 ├── package-lock.json
 ├── package.json
@@ -262,6 +270,10 @@ Principais entidades:
 - `professores`, `alunos` e `aulas`
 - `planejamentos`, `acompanhamentos`, `avaliacoes` e `presencas`
 - `disciplinas`, `materiais`, `anexos` e `compartilhamentos`
+
+Disciplinas e conteúdos formam um catálogo compartilhado: todos os usuários com
+acesso ao módulo consultam os itens, e somente quem cadastrou ou o administrador
+altera cada um. Os demais registros seguem o professor responsável.
 - `pacotes`, `pagamentos`, `solicitacoes`, `historico` e `ajustes`
 
 ## Segurança

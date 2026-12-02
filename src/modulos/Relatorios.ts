@@ -147,7 +147,7 @@ export function gerarRelatorio(
       String(a.nome),
       `${((Number(a.nota) / Number(a.notaMaxima)) * 100).toFixed(1)}%`,
       `${a.mediaEscolar} / ${a.notaMaxima}`,
-      String(a.dificuldades),
+      String(a.dificuldades ?? ''),
     ]);
     rel.resumo.push(
       ...aprendizados.map(

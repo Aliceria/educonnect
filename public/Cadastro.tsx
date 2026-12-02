@@ -137,7 +137,12 @@ export default function Cadastro({
           dados[campo.nome] = campo.opcional && !valor.trim() ? '' : normalizarNome(valor);
         }
       for (const campo of campos)
-        if (campo.tipo === 'numero') dados[campo.nome] = Number(dados[campo.nome]);
+        if (campo.tipo === 'numero')
+          // Campo opcional vazio continua vazio; Number('') viraria 0.
+          dados[campo.nome] =
+            campo.opcional && String(dados[campo.nome] ?? '').trim() === ''
+              ? ''
+              : Number(dados[campo.nome]);
         else if (campo.tipo === 'telefone')
           dados[campo.nome] = normalizarTelefone(String(dados[campo.nome] ?? ''));
       await api(
