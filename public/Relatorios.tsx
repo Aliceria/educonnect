@@ -17,14 +17,15 @@ const opcoes = {
   pendentes: 'Pagamentos pendentes',
   faturamento: 'Faturamento mensal',
   horas: 'Horas trabalhadas',
-  responsavel: 'Para o responsável',
+  responsavel: 'Para a família (responsável)',
 };
+type AlunoRef = Aluno & { temResponsavel?: boolean };
 export default function Relatorios() {
   const [tipo, setTipo] = useState('individual');
   const [inicio, setInicio] = useState('');
   const [fim, setFim] = useState('');
   const [alunoId, setAlunoId] = useState('');
-  const [alunos, setAlunos] = useState<Aluno[]>([]);
+  const [alunos, setAlunos] = useState<AlunoRef[]>([]);
   const [resultado, setResultado] = useState<Relatorio | null>(null);
   const [consulta, setConsulta] = useState('');
   const [erro, setErro] = useState('');
@@ -33,7 +34,7 @@ export default function Relatorios() {
   const [tiposPermitidos, setTiposPermitidos] = useState<string[]>([]);
   useEffect(() => {
     const carregar = () => {
-      void Promise.all([api<{ alunos: Aluno[] }>('/referencias'), api<Usuario>('/auth/eu')])
+      void Promise.all([api<{ alunos: AlunoRef[] }>('/referencias'), api<Usuario>('/auth/eu')])
         .then(([r, usuario]) => {
           setAlunos(r.alunos);
           const tipos = Object.keys(opcoes).filter(tipo => podeGerarRelatorio(usuario, tipo));
@@ -47,12 +48,21 @@ export default function Relatorios() {
     return () => window.removeEventListener('cadastro-atualizado', carregar);
   }, []);
   const exigeAluno = relatoriosPorAluno.includes(tipo);
+  const semAluno = tipo === 'horas';
+  // O relatório para a família só aparece para aluno com responsável cadastrado.
+  const alunoSelecionado = alunos.find((a) => a.id === alunoId);
+  const tiposVisiveis = tiposPermitidos.filter(
+    (t) => t !== 'responsavel' || !alunoSelecionado || alunoSelecionado.temResponsavel,
+  );
+  useEffect(() => {
+    if (tiposVisiveis.length && !tiposVisiveis.includes(tipo)) setTipo(tiposVisiveis[0]);
+  }, [alunoId, tiposPermitidos.join()]);
   async function gerar() {
     setOcupado(true);
     setErro('');
     setResultado(null);
     try {
-      const p = new URLSearchParams({ tipo, inicio, fim, alunoId }).toString();
+      const p = new URLSearchParams({ tipo, inicio, fim, alunoId: semAluno ? '' : alunoId }).toString();
       setResultado(await api(`/relatorios?${p}`));
       setConsulta(p);
     } catch (e) {
@@ -102,14 +112,14 @@ export default function Relatorios() {
         <label>
           Relatório
           <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
-            {Object.entries(opcoes).filter(([k]) => tiposPermitidos.includes(k)).map(([k, v]) => (
+            {Object.entries(opcoes).filter(([k]) => tiposVisiveis.includes(k)).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
             ))}
           </select>
         </label>
-        <label>
+        {!semAluno && <label>
           Aluno
           <select value={alunoId} onChange={(e) => setAlunoId(e.target.value)}>
             <option value="">{exigeAluno ? 'Selecione um aluno' : 'Todos'}</option>
@@ -119,7 +129,7 @@ export default function Relatorios() {
               </option>
             ))}
           </select>
-        </label>
+        </label>}
         <label>
           De
           <input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} />
@@ -130,8 +140,10 @@ export default function Relatorios() {
         </label>
       </div>
       <p className="observacao">
-        {exigeAluno
-          ? 'Os relatórios individuais, de evolução e para o responsável precisam de um aluno selecionado.'
+        {semAluno
+          ? 'Horas trabalhadas soma todas as aulas realizadas no período, de todos os seus alunos.'
+          : exigeAluno
+          ? 'Os relatórios individuais, de evolução e para a família precisam de um aluno selecionado.'
           : 'Sem aluno selecionado, o relatório reúne todos os alunos com acesso a este usuário. Use o período para limitar as datas.'}
       </p>
       <button disabled={ocupado || !tiposPermitidos.includes(tipo) || (exigeAluno && !alunoId)} onClick={gerar}>

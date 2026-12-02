@@ -6,6 +6,7 @@ import type { Aluno, Fontes } from '../integracao.ts';
 import { calcularFrequencia } from './Presenca.ts';
 import { ErroCadastro } from './Professores.ts';
 import { podeAcessar, podeGerarRelatorio, relatoriosPorAluno } from '../permissoes.ts';
+import { dataBr, horasBr, porcentagem, plural } from '../formato.ts';
 
 export const tiposRelatorio = {
   individual: 'Relatório individual do aluno',
@@ -55,12 +56,15 @@ export function gerarRelatorio(
       throw new ErroCadastro('Período inválido.');
   if (inicio && fim && inicio > fim)
     throw new ErroCadastro('A data inicial deve ser anterior à final.');
-  const alunoId = params.get('alunoId') ?? '';
+  // Horas trabalhadas é um relatório do professor: não filtra por aluno.
+  const alunoId = tipo === 'horas' ? '' : (params.get('alunoId') ?? '');
   if (relatoriosPorAluno.includes(tipo) && !alunoId)
     throw new ErroCadastro('Selecione um aluno para gerar este relatório.');
   const ref = referencias(fontes, usuario);
   const selecionadoAluno = alunoId ? ref.alunos.find((a) => a.id === alunoId) : undefined;
   if (alunoId && !selecionadoAluno) throw new ErroCadastro('Aluno não encontrado.');
+  if (tipo === 'responsavel' && !selecionadoAluno?.responsavel)
+    throw new ErroCadastro('Este aluno não tem responsável cadastrado. Use o relatório individual.');
   const aluno = (id: unknown) => ref.alunos.find((a) => a.id === id)?.nome ?? 'Aluno indisponível';
   const selecionado = (id: unknown) => !alunoId || id === alunoId;
   const periodo = (data: unknown) =>
@@ -96,7 +100,13 @@ export function gerarRelatorio(
   const rel: Relatorio = {
     titulo: tiposRelatorio[tipo as keyof typeof tiposRelatorio],
     aluno: selecionadoAluno?.nome ?? 'Todos os alunos com acesso',
-    periodo: `${inicio || 'Início'} até ${fim || 'sem data final'}`,
+    periodo: !inicio && !fim
+      ? 'Todo o período'
+      : !inicio
+        ? `Até ${dataBr(fim)}`
+        : !fim
+          ? `A partir de ${dataBr(inicio)}`
+          : `${dataBr(inicio)} a ${dataBr(fim)}`,
     geradoEm: new Date().toISOString(),
     ficha: selecionadoAluno ? fichaAluno(banco, selecionadoAluno) : [],
     colunas: [],
@@ -118,9 +128,9 @@ export function gerarRelatorio(
     rel.linhas = avaliacoes.map((a) => [
       aluno(a.alunoId),
       String(a.nome),
-      String(a.data),
+      dataBr(a.data),
       `${a.nota} / ${a.notaMaxima}`,
-      `${((Number(a.nota) / Number(a.notaMaxima)) * 100).toFixed(1)}%`,
+      porcentagem((Number(a.nota) / Number(a.notaMaxima)) * 100),
       `${a.dificuldades || ''} ${a.reforcar || ''}`.trim(),
     ]);
     if (tipo !== 'avaliacoes') {
@@ -128,7 +138,7 @@ export function gerarRelatorio(
         const f = calcularFrequencia(presencas.filter((p) => p.alunoId === a.id));
         const aprendizado = aprendizados.filter((p) => p.alunoId === a.id);
         rel.resumo.push(
-          `${a.nome} — Frequência: ${f.percentual === null ? 'sem registros' : `${f.percentual}%`}; conteúdos dominados: ${aprendizado.filter((p) => p.status === 'Dominado').length} de ${aprendizado.length}`,
+          `${a.nome} — Frequência: ${f.percentual === null ? 'sem registros' : porcentagem(f.percentual, 2)}; conteúdos dominados: ${aprendizado.filter((p) => p.status === 'Dominado').length} de ${aprendizado.length}`,
         );
         for (const p of aprendizado)
           rel.resumo.push(
@@ -143,9 +153,9 @@ export function gerarRelatorio(
     rel.colunas = ['Aluno', 'Data', 'Avaliação', 'Aproveitamento', 'Média escolar', 'Dificuldades'];
     rel.linhas = avaliacoes.map((a) => [
       aluno(a.alunoId),
-      String(a.data),
+      dataBr(a.data),
       String(a.nome),
-      `${((Number(a.nota) / Number(a.notaMaxima)) * 100).toFixed(1)}%`,
+      porcentagem((Number(a.nota) / Number(a.notaMaxima)) * 100),
       `${a.mediaEscolar} / ${a.notaMaxima}`,
       String(a.dificuldades ?? ''),
     ]);
@@ -164,7 +174,7 @@ export function gerarRelatorio(
       const ultima = largura(notas[notas.length - 1]);
       const tendencia = ultima > primeira ? 'progresso' : ultima < primeira ? 'queda' : 'estável';
       rel.resumo.push(
-        `${a.nome} — ${notas.length} avaliação(ões); aproveitamento de ${primeira}% a ${ultima}% (${tendencia}).`,
+        `${a.nome} — ${plural(notas.length, 'avaliação', 'avaliações')}; aproveitamento de ${porcentagem(primeira, 2)} a ${porcentagem(ultima, 2)} (${tendencia}).`,
       );
     }
     rel.avisos.push(
@@ -174,7 +184,7 @@ export function gerarRelatorio(
     rel.colunas = ['Aluno', 'Data', 'Situação', 'Justificativa'];
     rel.linhas = presencas.map((p) => [
       aluno(p.alunoId),
-      String(p.data),
+      dataBr(p.data),
       String(p.status),
       String(p.justificativa),
     ]);
@@ -184,7 +194,7 @@ export function gerarRelatorio(
       return [
         `${prefixo}Presenças: ${f.presentes}`,
         `${prefixo}Faltas: ${f.faltas}`,
-        `${prefixo}Frequência: ${f.percentual === null ? 'sem registros' : `${f.percentual}%`}`,
+        `${prefixo}Frequência: ${f.percentual === null ? 'sem registros' : porcentagem(f.percentual, 2)}`,
       ];
     };
     if (selecionadoAluno) rel.resumo.push(...resumirFrequencia(presencas));
@@ -204,13 +214,13 @@ export function gerarRelatorio(
     rel.colunas = ['Aluno', 'Data', 'Situação', 'Duração (min)', 'Conteúdos'];
     rel.linhas = linhas.map((a) => [
       aluno(a.alunoId),
-      a.data,
+      dataBr(a.data),
       String(a.status),
       String(a.duracaoMinutos),
       a.conteudos,
     ]);
     rel.resumo.push(
-      `Horas realizadas: ${(realizadas.reduce((s, a) => s + a.duracaoMinutos, 0) / 60).toFixed(2)}`,
+      `Horas realizadas: ${horasBr(realizadas.reduce((s, a) => s + a.duracaoMinutos, 0) / 60)}`,
     );
     if (!ref.aulas.length) rel.avisos.push('Nenhuma aula cadastrada para este acesso.');
   } else {
@@ -231,8 +241,8 @@ export function gerarRelatorio(
     rel.linhas = pagamentos.map((p) => [
       aluno(p.alunoId),
       p.nome,
-      p.vencimento,
-      p.recebidoEm ?? '',
+      dataBr(p.vencimento),
+      dataBr(p.recebidoEm ?? ''),
       p.status,
       moeda(p.valor),
     ]);
@@ -245,7 +255,7 @@ export function gerarRelatorio(
       rel.colunas = ['Mês', 'Total recebido'];
       rel.linhas = [...meses]
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([mes, total]) => [mes, moeda(total)]);
+        .map(([mes, total]) => [`${mes.slice(5)}/${mes.slice(0, 4)}`, moeda(total)]);
     }
     rel.resumo.push(
       `Lançamentos no período: ${pagamentos.length}`,
@@ -269,10 +279,11 @@ export function gerarRelatorio(
     rel.resumo.push(
       ...evolucoes.map(
         (d) =>
-          `${aluno(d.alunoId)} — ${d.data}: ${d.evolucao}${d.retomar ? `; retomar: ${d.retomar}` : ''}`,
+          `${aluno(d.alunoId)} — ${dataBr(d.data)}: ${d.evolucao}${d.retomar ? `; retomar: ${d.retomar}` : ''}`,
       ),
     );
   }
+  if (tipo === 'responsavel') paraResponsavel(rel, avaliacoes, banco, usuario, selecionado, periodo);
   if (!rel.linhas.length)
     rel.avisos.push('Nenhum registro encontrado para os filtros selecionados.');
   return rel;
@@ -500,4 +511,44 @@ function escreverRelatorio(
     );
     doc.page.margins.bottom = margemInferior;
   }
+}
+
+// Versão para a família: sem termos técnicos, sem a coluna de aluno e com o que fazer em casa.
+function paraResponsavel(
+  rel: Relatorio,
+  avaliacoes: Dados[],
+  banco: Banco,
+  usuario: Usuario,
+  selecionado: (id: unknown) => boolean,
+  periodo: (data: unknown) => boolean,
+) {
+  rel.titulo = 'Acompanhamento para a família';
+  rel.colunas = ['Atividade avaliada', 'Data', 'Resultado', 'O que vamos reforçar'];
+  rel.linhas = avaliacoes.map((a) => {
+    const aproveitamento = (Number(a.nota) / Number(a.notaMaxima)) * 100;
+    const leitura = aproveitamento >= 70 ? 'bom resultado' : aproveitamento >= 50 ? 'resultado regular' : 'precisa de atenção';
+    return [
+      String(a.nome),
+      dataBr(a.data),
+      `${a.nota} de ${a.notaMaxima} (${leitura})`,
+      `${a.reforcar || a.dificuldades || ''}`.trim() || '—',
+    ];
+  });
+  const registros = banco
+    .listar('acompanhamentos', usuario)
+    .map((r) => r.dados)
+    .filter((d) => selecionado(d.alunoId) && periodo(d.data))
+    .sort((a, b) => String(a.data).localeCompare(String(b.data)));
+  const ultimo = registros[registros.length - 1];
+  rel.resumo = rel.resumo
+    .map((linha) => linha.replace(/^.+? — Frequência: /, 'Presença nas aulas: ').replace('; conteúdos dominados: 0 de 0', '.').replace('; conteúdos dominados:', '. Conteúdos que já domina:'))
+    .filter((linha) => !/^.+? — \d{2}\/\d{2}\/\d{4}: /.test(linha));
+  if (ultimo) {
+    rel.resumo.push(`Como está indo (${dataBr(ultimo.data)}): ${ultimo.evolucao}`);
+    if (ultimo.pontosFortes) rel.resumo.push(`Pontos fortes: ${ultimo.pontosFortes}`);
+    if (ultimo.retomar) rel.resumo.push(`Próximos passos: ${ultimo.retomar}`);
+    if (ultimo.meta) rel.resumo.push(`Meta combinada: ${ultimo.meta}`);
+  }
+  rel.avisos = rel.avisos.filter((a) => !a.startsWith('O aprendizado'));
+  rel.avisos.push('Em caso de dúvida sobre este acompanhamento, fale com o professor.');
 }

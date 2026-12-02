@@ -1,4 +1,6 @@
-import Cadastro from './Cadastro';
+import Cadastro, { hoje } from './Cadastro';
+import { aulaAtiva } from './agenda/auxiliares';
+import { dataBr } from '../src/formato';
 import type { Registro } from '../src/banco';
 
 function GraficoEvolucao({ registros }: { registros: Registro[] }) {
@@ -12,16 +14,16 @@ function GraficoEvolucao({ registros }: { registros: Registro[] }) {
 
   return (
     <section className="cadastro">
-      <h3>Evolução das notas</h3>
+      <h3>Notas registradas no acompanhamento</h3>
       {!avaliacoes.length ? (
-        <p>Cadastre acompanhamentos com notas para visualizar o gráfico.</p>
+        <p>As notas são lançadas em Avaliações e a frequência em Presença; os relatórios reúnem tudo por aluno.</p>
       ) : (
         <>
           <p>Últimos {avaliacoes.length} registros com nota.</p>
           <div
             className="acompanhamento-grafico"
             role="img"
-            aria-label={`Gráfico das últimas notas de zero a dez: ${avaliacoes.map((r) => `${String(r.dados.disciplina ?? '')} ${String(r.dados.data ?? '').slice(0, 10)} nota ${Math.min(10, Math.max(0, Number(r.dados.nota))).toLocaleString('pt-BR')}`).join('; ')}.`}
+            aria-label={`Gráfico das últimas notas de zero a dez: ${avaliacoes.map((r) => `${String(r.dados.disciplina ?? '')} ${dataBr(String(r.dados.data ?? '').slice(0, 10))} nota ${Math.min(10, Math.max(0, Number(r.dados.nota))).toLocaleString('pt-BR')}`).join('; ')}.`}
           >
             {avaliacoes.map((registro) => {
               const nota = Math.min(10, Math.max(0, Number(registro.dados.nota)));
@@ -33,7 +35,7 @@ function GraficoEvolucao({ registros }: { registros: Registro[] }) {
                     style={{ height: `${Math.max(4, nota * 14)}px` }}
                     title={`Nota ${nota}`}
                   />
-                  <small>{String(registro.dados.data ?? '').slice(0, 10)}</small>
+                  <small>{dataBr(String(registro.dados.data ?? '').slice(0, 10))}</small>
                   <small>{String(registro.dados.disciplina ?? '')}</small>
                 </div>
               );
@@ -52,15 +54,25 @@ export default function Acompanhamento() {
   return (
     <>
       <h2>Acompanhamento pedagógico</h2>
-      <p>Registre a evolução, as avaliações, a frequência e as metas de cada aluno.</p>
+      <p>Registre a evolução e as metas de cada aluno. Notas ficam em Avaliações e a frequência em Presença.</p>
 
       <Cadastro
-        titulo="Evolução, avaliações e frequência"
+        titulo="Evolução do aluno"
         tipo="acompanhamentos"
+        novo="Novo acompanhamento"
+        vazio="Nenhum acompanhamento registrado."
+        salvo="Acompanhamento salvo."
         campos={[
           { nome: 'alunoId', rotulo: 'Aluno', fonte: 'alunos' },
-          { nome: 'aulaId', rotulo: 'Aula relacionada', fonte: 'aulas', opcional: true },
-          { nome: 'data', rotulo: 'Data do acompanhamento', tipo: 'data' },
+          {
+            nome: 'aulaId',
+            rotulo: 'Aula relacionada',
+            fonte: 'aulas',
+            depende: 'alunoId',
+            opcional: true,
+            filtrarOpcao: aulaAtiva,
+          },
+          { nome: 'data', rotulo: 'Data do acompanhamento', tipo: 'data', inicial: hoje },
           {
             nome: 'tipo',
             rotulo: 'Tipo de acompanhamento',
@@ -68,8 +80,10 @@ export default function Acompanhamento() {
             inicial: 'Evolução',
           },
           { nome: 'disciplina', rotulo: 'Disciplina', opcional: true },
-          { nome: 'avaliacao', rotulo: 'Nome da avaliação', opcional: true },
+          // Nota e frequência ficam em Avaliações e Presença; aqui aparecem só em registros antigos.
+          { nome: 'avaliacao', rotulo: 'Nome da avaliação', opcional: true, mostrarQuando: (f) => !!f.avaliacao },
           {
+            mostrarQuando: (f) => f.nota !== '' && f.nota !== undefined && f.nota !== null,
             nome: 'nota',
             rotulo: 'Nota (0 a 10)',
             tipo: 'numero',
@@ -83,6 +97,7 @@ export default function Acompanhamento() {
             rotulo: 'Frequência',
             opcoes: ['Não se aplica', 'Presente', 'Falta', 'Falta justificada'],
             inicial: 'Não se aplica',
+            mostrarQuando: (f) => !!f.frequencia && f.frequencia !== 'Não se aplica',
           },
           { nome: 'evolucao', rotulo: 'Evolução e resultados observados', tipo: 'area' },
           { nome: 'pontosFortes', rotulo: 'Pontos fortes do aluno', tipo: 'area', opcional: true },
@@ -92,8 +107,20 @@ export default function Acompanhamento() {
             tipo: 'area',
             opcional: true,
           },
-          { nome: 'meta', rotulo: 'Meta de aprendizagem', tipo: 'area', opcional: true },
-          { nome: 'objetivo', rotulo: 'Objetivo de aprendizagem', tipo: 'area', opcional: true },
+          {
+            nome: 'meta',
+            rotulo: 'Meta do período',
+            tipo: 'area',
+            opcional: true,
+            ajuda: 'Resultado maior a alcançar, com prazo. Ex.: tirar 7 na prova de frações do bimestre.',
+          },
+          {
+            nome: 'objetivo',
+            rotulo: 'Próximo passo para a meta',
+            tipo: 'area',
+            opcional: true,
+            ajuda: 'O que trabalhar agora para chegar lá. Ex.: somar frações com denominadores diferentes.',
+          },
           {
             nome: 'progressoMeta',
             rotulo: 'Progresso da meta (%)',
@@ -111,6 +138,9 @@ export default function Acompanhamento() {
       <Cadastro
         titulo="Necessidades educacionais"
         tipo="necessidades"
+        novo="Nova necessidade"
+        vazio="Nenhuma necessidade educacional registrada."
+        salvo="Necessidade salva."
         aviso="Registre somente informações relevantes ao acompanhamento pedagógico."
         campos={[
           { nome: 'alunoId', rotulo: 'Aluno', fonte: 'alunos' },

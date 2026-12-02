@@ -56,6 +56,7 @@ export function meusDados(banco: Banco, usuario: Usuario) {
       ? Object.fromEntries(
           [
             'nome',
+            'dataNascimento',
             'idade',
             'telefone',
             'email',

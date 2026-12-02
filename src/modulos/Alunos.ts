@@ -1,4 +1,5 @@
-import { texto, numero, escolha } from '../banco.ts';
+import { texto, numero, escolha, data } from '../banco.ts';
+import { idadeEm } from '../formato.ts';
 import type { Banco, Dados, Usuario } from '../banco.ts';
 import { ErroCadastro } from './Professores.ts';
 import { normalizarTelefone } from '../telefone.ts';
@@ -6,14 +7,34 @@ import { normalizarNome } from '../nome.ts';
 import { validarSerie } from '../serie.ts';
 import { podeAcessar } from '../permissoes.ts';
 
+function email(d: Dados, campo: string, rotulo: string) {
+  const valor = texto(d, campo, false, 254).toLowerCase();
+  if (valor && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)) throw new ErroCadastro(`Confira o ${rotulo}.`);
+  return valor;
+}
+
 // Campos do cadastro da Maria, adaptados para o banco compartilhado.
 export function validarAluno(d: Dados, banco: Banco, usuario: Usuario) {
   const professorId = usuario.perfil === 'Administrador' ? texto(d, 'professorId') : usuario.professorId;
   const professor = banco.db.prepare('SELECT cadastro FROM professores WHERE id=?').get(professorId);
   if (!professor || !JSON.parse(String(professor.cadastro)).ativo) throw new ErroCadastro('Selecione um professor ativo.');
-  const idade = numero(d, 'idade', 1, 120);
+  // Com data de nascimento, a idade é calculada e não envelhece no cadastro.
+  const dataNascimento = String(d.dataNascimento ?? '').trim() ? data(d, 'dataNascimento') : '';
+  const idade = dataNascimento ? idadeEm(dataNascimento) : numero(d, 'idade', 1, 120);
+  if (dataNascimento && (idade < 1 || idade > 120 || dataNascimento > new Date().toISOString().slice(0, 10)))
+    throw new ErroCadastro('Confira a data de nascimento.');
   if (!Number.isInteger(idade)) throw new ErroCadastro('Informe uma idade inteira.');
-  let responsavel = texto(d, 'responsavel', idade < 18, 150);
+  const menor = idade < 18;
+  if (menor) {
+    const faltando = [
+      ['responsavel', 'nome do responsável'],
+      ['contatoResponsavel', 'telefone do responsável'],
+      ['parentesco', 'parentesco'],
+    ].filter(([campo]) => !String(d[campo] ?? '').trim()).map(([, rotulo]) => rotulo);
+    if (faltando.length)
+      throw new ErroCadastro(`O aluno é menor de idade. Informe: ${faltando.join(', ')}.`);
+  }
+  let responsavel = texto(d, 'responsavel', menor, 150);
   let telefone: string;
   let contatoResponsavel: string;
   let nome: string;
@@ -23,7 +44,7 @@ export function validarAluno(d: Dados, banco: Banco, usuario: Usuario) {
     serie = validarSerie(texto(d, 'serie', false));
     nome = normalizarNome(texto(d, 'nome', true, 150));
     telefone = normalizarTelefone(texto(d, 'telefone', false));
-    contatoResponsavel = normalizarTelefone(texto(d, 'contatoResponsavel', idade < 18));
+    contatoResponsavel = normalizarTelefone(texto(d, 'contatoResponsavel', menor));
   } catch (erro) {
     throw new ErroCadastro((erro as Error).message);
   }
@@ -34,9 +55,9 @@ export function validarAluno(d: Dados, banco: Banco, usuario: Usuario) {
       'Informe o endereço do aluno: o campo é obrigatório nas modalidades Presencial e Híbrida e opcional apenas em On-line.',
     );
   return {
-    nome, idade, telefone,
-    email: texto(d, 'email', false), professorId, responsavel, contatoResponsavel,
-    emailResponsavel: texto(d, 'emailResponsavel', false), parentesco: texto(d, 'parentesco', idade < 18),
+    nome, dataNascimento, idade, telefone,
+    email: email(d, 'email', 'e-mail do aluno'), professorId, responsavel, contatoResponsavel,
+    emailResponsavel: email(d, 'emailResponsavel', 'e-mail do responsável'), parentesco: texto(d, 'parentesco', menor),
     autorizacao: texto(d, 'autorizacao', false), escola: texto(d, 'escola', false), serie,
     disciplina: texto(d, 'disciplina'), dificuldade: texto(d, 'dificuldade', false),
     objetivo: texto(d, 'objetivo'),

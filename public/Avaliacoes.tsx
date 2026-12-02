@@ -1,4 +1,5 @@
 import Cadastro from './Cadastro';
+import { dataBr, numeroBr, porcentagem } from '../src/formato';
 export default function Avaliacoes() {
   return (
     <>
@@ -6,7 +7,10 @@ export default function Avaliacoes() {
       <Cadastro
         titulo="Avaliações"
         tipo="avaliacoes"
-        aviso="As avaliações usam os alunos do módulo 1."
+        novo="Nova avaliação"
+        vazio="Nenhuma avaliação registrada."
+        salvo="Avaliação salva."
+
         campos={[
           { nome: 'nome', rotulo: 'Avaliação' },
           { nome: 'alunoId', rotulo: 'Aluno', fonte: 'alunos' },
@@ -34,22 +38,23 @@ export default function Avaliacoes() {
         rodape={(lista, refs) => (
           <div>
             <h3>Comparação de resultados</h3>
+            {!lista.length && <p>As avaliações registradas aparecem aqui, em ordem de data.</p>}
             {[...lista]
               .sort((a, b) => String(a.dados.data).localeCompare(String(b.dados.data)))
               .map((r) => (
                 <p key={r.id}>
                   {refs.alunos?.find((a) => a.id === r.dados.alunoId)?.nome} —{' '}
-                  {String(r.dados.nome)} ({String(r.dados.data)}): {Number(r.dados.nota)} /{' '}
-                  {Number(r.dados.notaMaxima)}
+                  {String(r.dados.nome)} — {dataBr(r.dados.data)} — {numeroBr(Number(r.dados.nota), 2)}/
+                  {numeroBr(Number(r.dados.notaMaxima), 2)}
                   <br />
                   <progress
                     aria-label={`Aproveitamento em ${r.dados.nome}`}
                     max={100}
                     value={(Number(r.dados.nota) / Number(r.dados.notaMaxima)) * 100}
                   />{' '}
-                  {((Number(r.dados.nota) / Number(r.dados.notaMaxima)) * 100).toFixed(1)}%
+                  {porcentagem((Number(r.dados.nota) / Number(r.dados.notaMaxima)) * 100)}
                   <br />
-                  Média escolar: {Number(r.dados.mediaEscolar)} / {Number(r.dados.notaMaxima)} —{' '}
+                  Média escolar: {numeroBr(Number(r.dados.mediaEscolar), 2)}/{numeroBr(Number(r.dados.notaMaxima), 2)} —{' '}
                   {Number(r.dados.nota) >= Number(r.dados.mediaEscolar)
                     ? 'Na média ou acima'
                     : 'Abaixo da média'}

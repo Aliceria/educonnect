@@ -4,9 +4,35 @@ import { alunoValido } from '../integracao.ts';
 import type { Fontes } from '../integracao.ts';
 import { ErroCadastro } from './Professores.ts';
 
-export function validarDisciplina(d: Dados) {
+const chave = (nome: string) =>
+  nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+function nomesNoCatalogo(banco: Banco, exceto = '') {
+  return new Set(
+    banco.db
+      .prepare("SELECT id,dados FROM registros WHERE tipo='disciplinas' AND id<>?")
+      .all(exceto)
+      .map((r) => chave(String(JSON.parse(String(r.dados)).nome ?? ''))),
+  );
+}
+
+// Disciplinas informadas no cadastro do professor entram no catálogo, sem duplicar nomes.
+export function garantirDisciplinas(banco: Banco, nomes: string[], autor: Usuario) {
+  const existentes = nomesNoCatalogo(banco);
+  for (const nome of nomes) {
+    const k = chave(nome);
+    if (!k || existentes.has(k)) continue;
+    existentes.add(k);
+    banco.salvar('disciplinas', { nome: nome.trim(), descricao: '', status: 'Ativa' }, autor);
+  }
+}
+
+export function validarDisciplina(d: Dados, banco: Banco, id?: string) {
+  const nome = texto(d, 'nome', true, 100);
+  if (nomesNoCatalogo(banco, id ?? '').has(chave(nome)))
+    throw new ErroCadastro(`A disciplina ${nome} já está no catálogo.`, 409);
   return {
-    nome: texto(d, 'nome', true, 100),
+    nome,
     descricao: texto(d, 'descricao', false),
     status: escolha(d, 'status', ['Ativa', 'Inativa']),
   };

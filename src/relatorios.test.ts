@@ -203,7 +203,7 @@ test('relatório de frequência e de avaliações respeitam aluno e período', (
     assert.deepEqual(janeiro.resumo.slice(0, 3), [
       'Presenças: 1',
       'Faltas: 2',
-      'Frequência: 33.33%',
+      'Frequência: 33,33%',
     ]);
     assert.ok(janeiro.linhas.every((linha) => linha[0] === 'Ana Souza'));
 
@@ -218,7 +218,7 @@ test('relatório de frequência e de avaliações respeitam aluno e período', (
     assert.equal(avaliacoes.ficha[0].valor, 'Ana Souza');
 
     const evolucao = gerar('evolucao', { alunoId: aluno.id });
-    assert.deepEqual(evolucao.linhas.map((linha) => linha[1]), ['2026-01-15', '2026-02-15']);
+    assert.deepEqual(evolucao.linhas.map((linha) => linha[1]), ['15/01/2026', '15/02/2026']);
     assert.ok(evolucao.resumo.some((linha) => linha.includes('60% a 90% (progresso)')));
     assert.throws(
       () => gerar('frequencia', { inicio: '2026-12-31', fim: '2026-01-01' }),
@@ -257,7 +257,7 @@ test('relatório financeiro consolida recebido, em aberto e vencido', () => {
     const janeiro = gerar('faturamento', { inicio: '2026-01-01', fim: '2026-01-31' });
     assert.deepEqual(janeiro.colunas, ['Mês', 'Total recebido']);
     assert.equal(janeiro.linhas.length, 1);
-    assert.equal(janeiro.linhas[0][0], '2026-01');
+    assert.equal(janeiro.linhas[0][0], '01/2026');
     assert.match(janeiro.linhas[0][1], /R\$\s?100,00/);
   } finally {
     banco.fechar();

@@ -252,5 +252,21 @@ export function seguranca(banco: Banco) {
     banco.evento(usuario, 'areaProfessor', 'Perfil atualizado', usuario.id);
     return novo;
   }
-  return { perfil, instalado, configurar, entrar, sessao, sair, listar, criar, editar, recuperar };
+  async function trocarSenha(entrada: unknown, usuario: Usuario, token: string, ip: string) {
+    limitar(`senha:${usuario.id}:${ip}`);
+    const d = objeto(entrada);
+    const atual = texto(d, 'senhaAtual', true, 128);
+    const linha = banco.db.prepare('SELECT senha FROM usuarios WHERE id=?').get(usuario.id);
+    if (!linha || !(await conferir(atual, String(linha.senha))))
+      throw new ErroCadastro('Senha atual incorreta.', 400);
+    const nova = validarSenha({ senha: d.novaSenha });
+    if (nova === atual) throw new ErroCadastro('A nova senha precisa ser diferente da atual.');
+    banco.db.prepare('UPDATE usuarios SET senha=? WHERE id=?').run(await hashSenha(nova), usuario.id);
+    // Encerra as outras sessões; a atual continua aberta.
+    banco.db.prepare('DELETE FROM sessoes WHERE usuarioId=? AND token<>?').run(usuario.id, resumo(token));
+    tentativas.delete(`senha:${usuario.id}:${ip}`);
+    banco.evento(usuario, 'seguranca', 'Senha alterada', usuario.id);
+    return {};
+  }
+  return { perfil, trocarSenha, instalado, configurar, entrar, sessao, sair, listar, criar, editar, recuperar };
 }

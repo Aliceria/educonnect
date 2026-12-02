@@ -16,10 +16,12 @@ function cenario(banco: Banco, professorId = 'professor-a') {
   const aula = banco.salvar('aulas', { alunoId: aluno.id, professorId, data: '2026-09-27', hora: '09:30', status: 'Agendada' }, usuario);
   const pagamento = banco.salvar('pagamentos', { alunoId: aluno.id, professorId, nome: 'Mensalidade', vencimento: '2026-09-28', status: 'Pendente' }, usuario);
   banco.salvar('pagamentos', { alunoId: aluno.id, professorId, nome: 'Mensalidade anterior', vencimento: '2026-09-26', status: 'Pendente' }, usuario);
-  const avaliacao = banco.salvar('avaliacoes', { alunoId: aluno.id, professorId, nome: 'Prova de matemática', data: '2026-09-27' }, usuario);
-  const material = banco.salvar('materiais', { nome: 'Exercícios de matemática', status: 'Ativo' }, usuario);
+  // Novidades cadastradas por outra conta do mesmo professor: o autor não é avisado do próprio cadastro.
+  const colega: Usuario = { ...usuario, id: randomUUID(), email: 'colega@example.test' };
+  const avaliacao = banco.salvar('avaliacoes', { alunoId: aluno.id, professorId, nome: 'Prova de matemática', data: '2026-09-27' }, colega);
+  const material = banco.salvar('materiais', { nome: 'Exercícios de matemática', status: 'Ativo', professorId }, colega);
   banco.db.prepare('UPDATE historico SET data=?').run(agora.toISOString());
-  return { usuario, aluno, aula, pagamento, avaliacao, material };
+  return { usuario, colega, aluno, aula, pagamento, avaliacao, material };
 }
 
 test('gera os seis avisos previstos, com prioridade, título, mensagem, data e leitura', () => {
@@ -55,7 +57,9 @@ test('isola professores, mantém leitura por conta e aplica revogação de permi
     marcarNotificacoes(banco, a.usuario, undefined, agora);
     assert.equal(listarNotificacoes(banco, b.usuario, agora).naoLidas, 6);
     const mesmaPessoaOutroLogin = { ...a.usuario, id: randomUUID() };
-    assert.equal(listarNotificacoes(banco, mesmaPessoaOutroLogin, agora).naoLidas, 5); // material pertence ao autor
+    assert.equal(listarNotificacoes(banco, mesmaPessoaOutroLogin, agora).naoLidas, 6);
+    // Quem cadastrou a avaliação e o material não recebe esses dois avisos.
+    assert.equal(listarNotificacoes(banco, a.colega, agora).naoLidas, 4);
     assert.equal(listarNotificacoes(banco, { ...a.usuario, permissoes: [] }, agora).notificacoes.length, 0);
     const semFinanceiro = listarNotificacoes(banco, { ...a.usuario, permissoes: ['pagamentos'] }, agora);
     assert.equal(semFinanceiro.notificacoes.length, 0);
@@ -68,7 +72,7 @@ test('portal recebe somente avisos permitidos e materiais do destinatário corre
   try {
     const a = cenario(banco);
     const b = cenario(banco, 'professor-b');
-    const compartilhar = (alunoId: string, destinatario: string, materialId: string, data = agora.toISOString()) => banco.db.prepare('INSERT INTO compartilhamentos VALUES (?,?,?,?,?,?)').run(randomUUID(), materialId, alunoId, destinatario, data, a.usuario.id);
+    const compartilhar = (alunoId: string, destinatario: string, materialId: string, data = agora.toISOString()) => banco.db.prepare('INSERT INTO compartilhamentos (id,materialId,alunoId,destinatario,data,autorId) VALUES (?,?,?,?,?,?)').run(randomUUID(), materialId, alunoId, destinatario, data, a.usuario.id);
     compartilhar(a.aluno.id, 'Aluno', a.material.id);
     compartilhar(a.aluno.id, 'Responsável', a.material.id);
     compartilhar(b.aluno.id, 'Aluno', b.material.id);

@@ -30,7 +30,7 @@ export function validarPresenca(
     );
   const aulas = referencias(fontes, usuario).aulas;
   const aula = aulas.find((item) => item.id === aulaId);
-  if (!aula) throw new ErroCadastro('Aula indisponível. O agendamento deve vir do módulo 2.');
+  if (!aula) throw new ErroCadastro('Aula não encontrada. Agende a aula na Agenda antes de continuar.');
   const existente = banco.db
     .prepare(
       "SELECT id FROM registros WHERE tipo='presencas' AND json_extract(dados,'$.aulaId')=? AND id<>?",

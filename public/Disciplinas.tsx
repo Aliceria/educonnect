@@ -7,6 +7,10 @@ export default function Disciplinas() {
       <Cadastro
         titulo="Disciplinas"
         tipo="disciplinas"
+        novo="Nova disciplina"
+        vazio="Nenhuma disciplina cadastrada. As disciplinas dos professores entram aqui automaticamente."
+        salvo="Disciplina salva."
+        ordenar={(a, b) => String(a.dados.nome).localeCompare(String(b.dados.nome), 'pt-BR')}
         campos={[
           { nome: 'nome', rotulo: 'Nome' },
           { nome: 'descricao', rotulo: 'Descrição', tipo: 'area', opcional: true },
@@ -16,6 +20,9 @@ export default function Disciplinas() {
       <Cadastro
         titulo="Conteúdos"
         tipo="conteudos"
+        novo="Novo conteúdo"
+        vazio="Nenhum conteúdo cadastrado."
+        salvo="Conteúdo salvo."
         campos={[
           { nome: 'nome', rotulo: 'Nome' },
           { nome: 'disciplinaId', rotulo: 'Disciplina', fonte: 'disciplinas' },
@@ -33,7 +40,10 @@ export default function Disciplinas() {
       <Cadastro
         titulo="Aprendizado por aluno"
         tipo="aprendizados"
-        aviso="Os alunos serão disponibilizados pelo módulo 1."
+        novo="Registrar aprendizado"
+        vazio="Nenhum aprendizado registrado."
+        salvo="Aprendizado salvo."
+
         campos={[
           { nome: 'alunoId', rotulo: 'Aluno', fonte: 'alunos' },
           { nome: 'conteudoId', rotulo: 'Conteúdo', fonte: 'conteudos' },

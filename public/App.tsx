@@ -41,6 +41,11 @@ const modulos = [
   { id: 'seguranca', nome: 'Segurança', tela: Seguranca },
   { id: 'historico', nome: 'Histórico', tela: Historico },
 ];
+// O professor edita o próprio cadastro em Minha área; a tela Professores fica para a administração.
+function visivelNoMenu(u: Usuario, id: string) {
+  if (!podeAcessar(u, id)) return false;
+  return !(id === 'professores' && u.perfil !== 'Administrador' && podeAcessar(u, 'areaProfessor'));
+}
 export default function App() {
   const [usuario, setUsuario] = useState<(Usuario & { sessaoMinutos?: number }) | null>(null);
   const [selecionado, setSelecionado] = useState('dashboard');
@@ -62,10 +67,10 @@ export default function App() {
   function entrar(u: Usuario) {
     setUsuario(u);
     setAviso('');
-    const primeiro =
-      u.perfil === 'Administrador'
-        ? 'dashboard'
-        : (modulos.find((m) => podeAcessar(u, m.id))?.id ?? '');
+    // Todos que podem ver o Dashboard começam por ele.
+    const primeiro = podeAcessar(u, 'dashboard')
+      ? 'dashboard'
+      : (modulos.find((m) => visivelNoMenu(u, m.id))?.id ?? '');
     setSelecionado(primeiro);
     setVisitados(primeiro ? [primeiro] : []);
   }
@@ -119,7 +124,7 @@ export default function App() {
       window.removeEventListener('keydown', atividade);
     };
   }, [usuario]);
-  const permitidos = modulos.filter(m => usuario && podeAcessar(usuario, m.id));
+  const permitidos = modulos.filter(m => usuario && visivelNoMenu(usuario, m.id));
   const grupos = [
     { nome: 'Visão geral', ids: ['dashboard', 'areaProfessor'] },
     { nome: 'Aulas', ids: ['alunos', 'agendamento', 'planejamento', 'acompanhamento'] },

@@ -359,7 +359,13 @@ td {
   padding: 14px 12px;
   border-bottom: 1px solid #edf0ef;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+}
+th.curta,
+td.curta {
+  white-space: nowrap;
 }
 th {
   font-size: 0.714rem;
@@ -626,7 +632,6 @@ summary {
   .dashboard .resumos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-total { font-size: 1.571rem; }
   .dashboard-grafico text { font-size: 24px; }
-  .agenda-semana { grid-template-columns: 1fr; }
   .agenda-status-acoes { grid-template-columns: 1fr; }
   .agenda-celula { min-height: 82px; padding: 4px; }
   .agenda-celula .agenda-aula { padding: 5px; font-size: 0.786rem; }
@@ -642,6 +647,9 @@ summary {
 .agenda-controles { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
 .agenda-controles label { display: grid; gap: 5px; }
 .agenda-semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) {
+  .agenda-semana { grid-template-columns: 1fr; }
+}
 .agenda-dia-lista { min-width: 0; padding: 12px; border: 1px solid var(--borda); border-radius: 8px; background: #f8faf9; }
 .agenda-dia-lista h4 { margin: 0 0 10px; }
 .agenda-dia-lista .agenda-aula { margin: 8px 0; }
@@ -971,3 +979,6 @@ button.link:hover:not(:disabled) { background: none; }
 }
 /* Cabeçalho de linha (primeira coluna) com aparência de célula comum. */
 tbody th { font-size: inherit; font-weight: 600; letter-spacing: 0; text-transform: none; color: inherit; background: transparent; }
+
+.lgpd summary { cursor: pointer; font-weight: 600; }
+.modelos-mensagem { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }

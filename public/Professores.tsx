@@ -3,7 +3,8 @@ import type { FormEvent } from 'react';
 import type { CadastroProfessor, Horario, Professor } from '../src/modulos/Professores';
 import { api } from './api';
 import { avisoTelefone, normalizarTelefone } from '../src/telefone';
-import { avisoNome, normalizarNome } from '../src/nome';
+import { avisoNome, capitalizarNome, normalizarNome } from '../src/nome';
+import { telefoneBr } from '../src/formato';
 import { avisoDisciplina, normalizarDisciplina } from '../src/disciplina';
 
 const dias = [
@@ -21,6 +22,12 @@ type Formulario = Omit<CadastroProfessor, 'disciplinas' | 'valorHora'> & {
   valorHora: string;
 };
 
+// Novo horário sugere o dia seguinte ao último, com o mesmo período.
+function proximoHorario(horarios: Horario[]): Horario {
+  const ultimo = horarios[horarios.length - 1];
+  return ultimo ? { ...ultimo, dia: (ultimo.dia + 1) % 7 } : { dia: 1, inicio: '', fim: '' };
+}
+
 function novoCadastro(): Formulario {
   return {
     nome: '',
@@ -37,7 +44,14 @@ function novoCadastro(): Formulario {
   };
 }
 
-export default function Professores({ administrador = true }: { administrador?: boolean }) {
+// `proprio`: o professor edita só o próprio cadastro (horários, valor da aula), dentro de Minha área.
+export default function Professores({
+  administrador = true,
+  proprio = false,
+}: {
+  administrador?: boolean;
+  proprio?: boolean;
+}) {
   const [lista, setLista] = useState<Professor[]>([]);
   const [formulario, setFormulario] = useState<Formulario | null>(null);
   const [original, setOriginal] = useState<Professor | null>(null);
@@ -72,7 +86,8 @@ export default function Professores({ administrador = true }: { administrador?: 
       setErro('');
       try {
         const ajustes = await api<{ valorHora: number }>('/configuracoes');
-        cadastro.valorHora = String(ajustes.valorHora);
+        // Sem valor padrão configurado, o campo começa vazio em vez de 0.
+        cadastro.valorHora = ajustes.valorHora > 0 ? String(ajustes.valorHora) : '';
       } catch (e) {
         setErro((e as Error).message);
         return;
@@ -130,7 +145,7 @@ export default function Professores({ administrador = true }: { administrador?: 
     };
     try {
       dados.contato = normalizarTelefone(formulario.contato);
-      dados.nome = normalizarNome(formulario.nome);
+      dados.nome = capitalizarNome(normalizarNome(formulario.nome));
       dados.disciplinas = dados.disciplinas.map(normalizarDisciplina);
       const professor = await api<Professor>(
         original ? `/professores/${original.id}` : '/professores',
@@ -181,7 +196,7 @@ export default function Professores({ administrador = true }: { administrador?: 
   return (
     <div className="professores">
       <div className="cabecalho">
-        <h2>Professores</h2>
+        {proprio ? <h3>Meu cadastro de professor</h3> : <h2>Professores</h2>}
         {administrador && (
           <button
             disabled={!!formulario || salvando || carregando || !carregado}
@@ -302,7 +317,7 @@ export default function Professores({ administrador = true }: { administrador?: 
                   onChange={(e) => campo('recebimento', e.target.value)}
                 />
               </label>
-              <label>
+              {administrador && !proprio && <label>
                 Perfil do cadastro
                 <select
                   disabled={!administrador}
@@ -312,19 +327,18 @@ export default function Professores({ administrador = true }: { administrador?: 
                   <option>Professor</option>
                   <option>Administrador</option>
                 </select>
-                <small>O usuário e suas permissões são definidos na tela Segurança.</small>
-              </label>
-              <label>
+                <small>O acesso ao sistema e as permissões são definidos em Segurança.</small>
+              </label>}
+              {administrador && <label>
                 Status do cadastro
                 <select
-                  disabled={!administrador}
                   value={String(formulario.ativo)}
                   onChange={(e) => campo('ativo', e.target.value === 'true')}
                 >
                   <option value="true">Ativo</option>
                   <option value="false">Inativo</option>
                 </select>
-              </label>
+              </label>}
             </div>
             <h4>Dias e horários de atendimento *</h4>
             {formulario.horarios.map((horario, indice) => (
@@ -379,7 +393,7 @@ export default function Professores({ administrador = true }: { administrador?: 
               type="button"
               disabled={formulario.horarios.length >= 50}
               onClick={() =>
-                campo('horarios', [...formulario.horarios, { dia: 1, inicio: '', fim: '' }])
+                campo('horarios', [...formulario.horarios, proximoHorario(formulario.horarios)])
               }
             >
               Adicionar horário
@@ -402,7 +416,7 @@ export default function Professores({ administrador = true }: { administrador?: 
         </form>
       )}
 
-      <div className="filtros">
+      {!proprio && <div className="filtros">
         <label>
           Buscar professor
           <input
@@ -423,23 +437,27 @@ export default function Professores({ administrador = true }: { administrador?: 
         <button disabled={carregando || salvando || !!formulario} onClick={carregar}>
           Atualizar lista
         </button>
-      </div>
+      </div>}
       {carregando ? (
         <p role="status">Carregando professores...</p>
       ) : (
         carregado && (
           <>
-            <p>{encontrados.length} professor(es) encontrado(s).</p>
+            {!proprio && (
+              <p>{encontrados.length} {encontrados.length === 1 ? 'professor encontrado' : 'professores encontrados'}.</p>
+            )}
             {!encontrados.length ? (
               <p>
                 {lista.length
                   ? 'Nenhum resultado para esses filtros.'
-                  : 'Nenhum professor cadastrado.'}
+                  : proprio
+                    ? 'Seu usuário ainda não está vinculado a um cadastro de professor. Fale com a administração.'
+                    : 'Nenhum professor cadastrado.'}
               </p>
             ) : (
               <div className="tabela">
                 <table>
-                  <caption>Professores cadastrados</caption>
+                  <caption>{proprio ? 'Meu cadastro' : 'Professores cadastrados'}</caption>
                   <thead>
                     <tr>
                       <th scope="col">Nome e contato</th>
@@ -457,7 +475,7 @@ export default function Professores({ administrador = true }: { administrador?: 
                           <div className="professor-contato">
                             <strong>{professor.nome}</strong>
                             <small>{professor.email}</small>
-                            <small>{professor.contato}</small>
+                            <small>{telefoneBr(professor.contato)}</small>
                           </div>
                         </td>
                         <td>{professor.disciplinas.join(', ')}</td>

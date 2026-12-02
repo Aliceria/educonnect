@@ -78,7 +78,9 @@ export function resumoDashboard(banco: Banco, usuario: Usuario, fontes: Fontes, 
   ].sort((a, b) => a.data.localeCompare(b.data));
   return {
     hoje, semana, permissoes, frequencia, evolucao, tarefas, eventos,
-    aulasSemana: aulas.filter(a => a.data.slice(0, 10) >= semana.inicio && a.data.slice(0, 10) <= semana.fim),
+    // Aulas reagendadas ou canceladas não acontecem: ficam fora da contagem da semana.
+    aulasSemana: aulas.filter(a => a.data.slice(0, 10) >= semana.inicio && a.data.slice(0, 10) <= semana.fim &&
+      a.status !== 'Reagendada' && !a.status.startsWith('Cancelada')),
     alunos: permissoes.alunos ? ref.alunos.filter(a => a.status === 'Ativo') : [],
     aulasHoje: aulas.filter(a => a.data.startsWith(hoje)), proximas: proximas.slice(0, 10),
     realizadas: realizadas.length,

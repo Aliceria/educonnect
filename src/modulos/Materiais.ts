@@ -136,17 +136,21 @@ export function compartilharMaterial(
     throw new ErroCadastro('O material está vinculado a outro aluno.');
   const destinatario = escolha(d, 'destinatario', ['Aluno', 'Responsável']);
   if (destinatario === 'Responsável' && !aluno.responsavel)
-    throw new ErroCadastro('Aluno sem responsável informado.');
+    throw new ErroCadastro(`${aluno.nome} não tem responsável cadastrado.`);
+  const dias = d.dias === undefined || d.dias === '' ? 7 : Number(d.dias);
+  if (!validadesCompartilhamento.includes(dias)) throw new ErroCadastro('Escolha uma validade da lista.');
+  // Sem conta no portal, o destinatário não consegue abrir o material.
+  const semConta = !contaNoPortal(banco, alunoId, destinatario);
   const existente = banco.db.prepare(
-    'SELECT id,data FROM compartilhamentos WHERE materialId=? AND alunoId=? AND destinatario=? AND data>=? ORDER BY data DESC LIMIT 1',
-  ).get(id, alunoId, destinatario, new Date(Date.now() - 7 * 86400000).toISOString());
-  if (existente) return { caminho: `/api/compartilhados/${existente.id}`, validadeDias: 7,
-    expiraEm: new Date(Date.parse(String(existente.data)) + 7 * 86400000).toISOString() };
+    "SELECT id,data,dias FROM compartilhamentos WHERE materialId=? AND alunoId=? AND destinatario=? AND dias=? AND datetime(data, '+' || dias || ' days')>datetime('now') ORDER BY data DESC LIMIT 1",
+  ).get(id, alunoId, destinatario, dias);
+  if (existente) return { caminho: `/api/compartilhados/${existente.id}`, validadeDias: dias, semConta,
+    expiraEm: expiracao(String(existente.data), dias) };
   const codigo = randomUUID();
   const data = new Date().toISOString();
   banco.db
-    .prepare('INSERT INTO compartilhamentos VALUES (?,?,?,?,?,?)')
-    .run(codigo, id, alunoId, destinatario, data, usuario.id);
+    .prepare('INSERT INTO compartilhamentos (id,materialId,alunoId,destinatario,data,autorId,dias) VALUES (?,?,?,?,?,?,?)')
+    .run(codigo, id, alunoId, destinatario, data, usuario.id, dias);
   const disciplina = referenciaValida(banco, usuario, 'disciplinas', String(material.dados.disciplinaId));
   const aula = referencias(fontes, usuario).aulas.find(a => a.id === material.dados.aulaId);
   banco.evento(usuario, 'materiais', 'Link de compartilhamento criado', id, {
@@ -159,8 +163,20 @@ export function compartilharMaterial(
     aluno: aluno.nome,
     aula: aula?.data || '',
   });
-  return { caminho: `/api/compartilhados/${codigo}`, validadeDias: 7,
-    expiraEm: new Date(Date.parse(data) + 7 * 86400000).toISOString() };
+  return { caminho: `/api/compartilhados/${codigo}`, validadeDias: dias, semConta,
+    expiraEm: expiracao(data, dias) };
+}
+
+export const validadesCompartilhamento = [1, 7, 15, 30, 90];
+export const expiracao = (data: string, dias: number) =>
+  new Date(Date.parse(data) + dias * 86400000).toISOString();
+
+function contaNoPortal(banco: Banco, alunoId: string, perfil: string) {
+  return banco.db
+    .prepare('SELECT dados FROM usuarios')
+    .all()
+    .map((l) => JSON.parse(String(l.dados)))
+    .some((u) => u.ativo && u.perfil === perfil && u.alunoId === alunoId);
 }
 
 export function listarCompartilhamentos(banco: Banco, usuario: Usuario, materialId = '') {
@@ -168,7 +184,7 @@ export function listarCompartilhamentos(banco: Banco, usuario: Usuario, material
   if (!portal) permitir(usuario, 'materiais');
   if (materialId && !portal) banco.buscar('materiais', materialId, usuario);
   const linhas = banco.db.prepare(`
-    SELECT c.id,c.materialId,c.alunoId,c.destinatario,c.data,c.autorId,m.dados material,
+    SELECT c.id,c.materialId,c.alunoId,c.destinatario,c.data,c.dias,c.autorId,m.dados material,
       al.dados aluno,d.dados disciplina,a.dados aula,h.detalhes,h.usuario autor,
       u.dados conta,EXISTS(SELECT 1 FROM anexos WHERE registroId=m.id) temAnexo
     FROM compartilhamentos c JOIN registros m ON m.id=c.materialId AND m.tipo='materiais'
@@ -192,7 +208,7 @@ export function listarCompartilhamentos(banco: Banco, usuario: Usuario, material
     const aluno: Dados = linha.aluno ? JSON.parse(String(linha.aluno)) : {};
     const conta: Dados = linha.conta ? JSON.parse(String(linha.conta)) : {};
     const detalhes: Dados = linha.detalhes ? JSON.parse(String(linha.detalhes)) : {};
-    const expiraEm = new Date(Date.parse(String(linha.data)) + 7 * 86400000).toISOString();
+    const expiraEm = expiracao(String(linha.data), Number(linha.dias ?? 7));
     const situacao = material.status !== 'Ativo' ? 'Inativo' : Date.parse(expiraEm) <= Date.now() ? 'Expirado'
       : !linha.temAnexo && !material.link ? 'Sem arquivo' : 'Disponível';
     return { id: String(linha.id), materialId: String(linha.materialId),

@@ -32,3 +32,15 @@ export function horarioForaDisponibilidade(dados: Record<string, unknown>, refer
     return horario.dia === diaSemana && inicio >= inicioProfessor && fim <= fimProfessor;
   });
 }
+
+// Aulas que continuam valendo (não foram reagendadas nem canceladas).
+export const aulaAtiva = (r: Referencia) =>
+  !['Reagendada', 'Cancelada pelo aluno', 'Cancelada pelo professor'].includes(String(r.status ?? ''));
+
+// Aula cujo início já passou (a referência traz "AAAA-MM-DDTHH:mm" no horário local).
+export function aulaPassada(r: Referencia) {
+  const agora = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  const atual = `${agora.getFullYear()}-${p(agora.getMonth() + 1)}-${p(agora.getDate())}T${p(agora.getHours())}:${p(agora.getMinutes())}`;
+  return String(r.data ?? '') <= atual;
+}

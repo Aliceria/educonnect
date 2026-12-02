@@ -1,4 +1,6 @@
 import Cadastro from './Cadastro';
+import { aulaPassada } from './agenda/auxiliares';
+import { plural, porcentagem } from '../src/formato';
 export default function Presenca() {
   return (
     <>
@@ -6,9 +8,19 @@ export default function Presenca() {
       <Cadastro
         titulo="Frequência das aulas"
         tipo="presencas"
+        novo="Registrar presença"
+        vazio="Nenhuma presença registrada."
+        salvo="Presença registrada."
         aviso="A presença atualiza a situação da aula e o saldo do pacote conforme a política de faltas e cancelamentos."
         campos={[
-          { nome: 'aulaId', rotulo: 'Aula', fonte: 'aulas' },
+          {
+            nome: 'aulaId',
+            rotulo: 'Aula',
+            fonte: 'aulas',
+            // Só aulas que já começaram e não foram reagendadas.
+            filtrarOpcao: (r) => aulaPassada(r) && r.status !== 'Reagendada',
+            ajuda: 'Aparecem as aulas que já aconteceram.',
+          },
           {
             nome: 'status',
             rotulo: 'Situação',
@@ -29,6 +41,7 @@ export default function Presenca() {
             rotulo: 'Justificativa / observação',
             tipo: 'area',
             opcional: true,
+            obrigatorioSe: (f) => f.status === 'Falta justificada',
           },
         ]}
         rodape={(lista, refs) => (
@@ -50,7 +63,7 @@ export default function Presenca() {
                 <p key={aluno.id}>
                   {aluno.nome}:{' '}
                   {presentes + faltas
-                    ? `${((presentes / (presentes + faltas)) * 100).toFixed(1)}% (${presentes} presenças, ${faltas} faltas)`
+                    ? `${porcentagem((presentes / (presentes + faltas)) * 100)} (${plural(presentes, 'presença', 'presenças')}, ${plural(faltas, 'falta')})`
                     : 'sem registros'}
                 </p>
               );

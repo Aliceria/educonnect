@@ -15,6 +15,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
   const [codigoNovo, setCodigoNovo] = useState('');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [entrarDepois, setEntrarDepois] = useState<{ email: string; senha: string } | null>(null);
   async function carregar() {
     setErro('');
     try {
@@ -47,6 +48,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
         });
         setCodigoNovo(r.codigoRecuperacao);
         setInstalado(true);
+        setEntrarDepois({ email, senha });
         setSenha('');
       } else if (recuperar) {
         const r = await api<{ codigoRecuperacao: string }>('/auth/recuperar', 'POST', {
@@ -56,6 +58,7 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
         });
         setCodigoNovo(r.codigoRecuperacao);
         setRecuperar(false);
+        setEntrarDepois({ email, senha });
         setSenha('');
         setCodigo('');
       } else onEntrar(await api<Usuario>('/auth/entrar', 'POST', { email, senha }));
@@ -85,7 +88,21 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
                 agora.
               </p>
               <textarea readOnly value={codigoNovo} onFocus={(e) => e.target.select()} />
-              <button onClick={() => setCodigoNovo('')}>Já guardei o código</button>
+              <button
+                onClick={async () => {
+                  setCodigoNovo('');
+                  const dados = entrarDepois;
+                  setEntrarDepois(null);
+                  if (!dados) return;
+                  try {
+                    onEntrar(await api<Usuario>('/auth/entrar', 'POST', dados));
+                  } catch (e) {
+                    setErro((e as Error).message);
+                  }
+                }}
+              >
+                Já guardei o código, entrar
+              </button>
             </div>
           )}
           {!codigoNovo && (
@@ -156,6 +173,18 @@ export function Entrada({ onEntrar }: { onEntrar: (u: Usuario) => void }) {
 }
 
 const permissoes = modulos.filter(modulo => !modulosAdmin.includes(modulo));
+// Financeiro (pagamentos) depende dos valores financeiros: um acompanha o outro.
+function alternarPermissao(atuais: string[], p: string, marcado: boolean) {
+  const lista = new Set(atuais);
+  if (marcado) {
+    lista.add(p);
+    if (p === 'pagamentos') lista.add('financeiro');
+  } else {
+    lista.delete(p);
+    if (p === 'financeiro') lista.delete('pagamentos');
+  }
+  return permissoes.filter((m) => lista.has(m));
+}
 export default function Seguranca() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [alunos,setAlunos]=useState<{id:string;nome:string}[]>([]);
@@ -233,7 +262,7 @@ export default function Seguranca() {
             perfil: 'Professor',
             professorId: '',
             ativo: true,
-            permissoes: permissoes.filter((p) => p !== 'financeiro'),
+            permissoes: permissoes.filter((p) => p !== 'financeiro' && p !== 'pagamentos'),
             senha: '',
           });
         }}
@@ -296,7 +325,15 @@ export default function Seguranca() {
                 <select
                   required={form.perfil === 'Professor'}
                   value={form.professorId}
-                  onChange={(e) => setForm({ ...form, professorId: e.target.value })}
+                  onChange={(e) => {
+                    const professor = professores.find((p) => p.id === e.target.value);
+                    setForm({
+                      ...form,
+                      professorId: e.target.value,
+                      nome: form.nome || professor?.nome || '',
+                      email: form.email || professor?.email || '',
+                    });
+                  }}
                 >
                   <option value="">Sem vínculo</option>
                   {professores.filter(p => p.ativo || p.id === form.professorId).map((p) => (
@@ -321,7 +358,7 @@ export default function Seguranca() {
             {form.perfil === 'Professor' ? <>
             <fieldset className="permissoes-grupo">
             <legend>Módulos permitidos</legend>
-            <p>Pagamentos exige também a permissão de dados financeiros. Relatórios respeitam os módulos liberados.</p>
+            <p>Marcar Financeiro libera também os valores financeiros; sem eles o Financeiro não abre. Relatórios respeitam os módulos liberados.</p>
             <div className="permissoes">
               {permissoes.map((p) => (
                 <label key={p}>
@@ -331,9 +368,7 @@ export default function Seguranca() {
                     onChange={(e) =>
                       setForm({
                         ...form,
-                        permissoes: e.target.checked
-                          ? [...form.permissoes, p]
-                          : form.permissoes.filter((v) => v !== p),
+                        permissoes: alternarPermissao(form.permissoes, p, e.target.checked),
                       })
                     }
                   />

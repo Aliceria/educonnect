@@ -42,6 +42,10 @@ export function abrirBanco(caminho: string) {
     CREATE INDEX IF NOT EXISTS compartilhamentos_destinatario ON compartilhamentos(alunoId,destinatario,data);
     CREATE INDEX IF NOT EXISTS historico_compartilhamento ON historico(json_extract(detalhes,'$.compartilhamentoId')) WHERE modulo='materiais' AND acao='Link de compartilhamento criado';
   `);
+  // Validade escolhida para cada compartilhamento (bancos antigos ficam com 7 dias).
+  const colunas = db.prepare('PRAGMA table_info(compartilhamentos)').all().map((c) => String(c.name));
+  if (!colunas.includes('dias'))
+    db.exec('ALTER TABLE compartilhamentos ADD COLUMN dias INTEGER NOT NULL DEFAULT 7');
   function mascararValor(valor: unknown): unknown {
     if (valor === null || valor === undefined) return valor;
     if (typeof valor === 'string') return valor;

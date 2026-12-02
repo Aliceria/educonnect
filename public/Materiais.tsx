@@ -42,6 +42,7 @@ export default function Materiais() {
   const [selecionado, setSelecionado] = useState('');
   const [alunoId, setAlunoId] = useState('');
   const [destinatario, setDestinatario] = useState('Aluno');
+  const [dias, setDias] = useState(7);
   const [link, setLink] = useState('');
   const [expiraEm, setExpiraEm] = useState('');
   const [busca, setBusca] = useState('');
@@ -109,16 +110,19 @@ export default function Materiais() {
   }
   function abrirCompartilhamento(material: Material) {
     setSelecionado(material.id); setAlunoId(alunoVinculado(material));
-    setDestinatario('Aluno'); setLink(''); setExpiraEm(''); setErro(''); setMensagem('');
+    setDestinatario('Aluno'); setDias(7); setLink(''); setExpiraEm(''); setErro(''); setMensagem('');
   }
   async function compartilhar() {
     if (!materialSelecionado || !alunoId || operando.current) return;
     operando.current = true; setOcupado(true); setErro(''); setMensagem(''); setLink('');
     try {
-      const r = await api<{ caminho: string; expiraEm: string }>(
-        '/materiais/' + materialSelecionado.id + '/compartilhar', 'POST', { alunoId, destinatario });
+      const r = await api<{ caminho: string; expiraEm: string; semConta: boolean }>(
+        '/materiais/' + materialSelecionado.id + '/compartilhar', 'POST', { alunoId, destinatario, dias });
       setLink(new URL(r.caminho, location.origin).href); setExpiraEm(r.expiraEm);
-      setMensagem('Material disponível na área do destinatário.');
+      const quem = destinatario === 'Responsável' ? `O responsável por ${nomeAluno(alunoId)}` : nomeAluno(alunoId);
+      setMensagem(r.semConta
+        ? `Compartilhamento registrado, mas ${quem} ainda não tem acesso ao portal e não verá o material. Peça à administração para criar o acesso em Segurança.`
+        : 'Material disponível na área do destinatário.');
       window.dispatchEvent(new Event('cadastro-atualizado'));
     } catch (e) { setErro((e as Error).message); }
     finally { operando.current = false; setOcupado(false); }
@@ -238,13 +242,15 @@ export default function Materiais() {
       {materialSelecionado && <section className="cadastro">
         <div className="cabecalho"><h3>Compartilhar: {String(materialSelecionado.dados.nome)}</h3>
           <button disabled={ocupado} onClick={() => { setSelecionado(''); setLink(''); }}>Fechar compartilhamento</button></div>
-        <p>O material aparece na área do destinatário. O acesso fica disponível por sete dias.</p>
+        <p>O material aparece na área do destinatário (aluno ou responsável com acesso ao portal) durante a validade escolhida.</p>
         <div className="campos">
           <label>Aluno destinatário<select disabled={ocupado} value={alunoId} onChange={e => { setAlunoId(e.target.value); setLink(''); }}>
             <option value="">Selecione</option>{referencias.alunos.filter(a => a.status === 'Ativo' &&
               (!alunoVinculado(materialSelecionado) || a.id === alunoVinculado(materialSelecionado))).map(a => <option key={a.id} value={a.id}>{a.nome}</option>)}
           </select></label>
           <label>Destinatário<select disabled={ocupado} value={destinatario} onChange={e => { setDestinatario(e.target.value); setLink(''); }}><option>Aluno</option><option>Responsável</option></select></label>
+          <label>Validade<select disabled={ocupado} value={dias} onChange={e => { setDias(Number(e.target.value)); setLink(''); }}>
+            {[1, 7, 15, 30, 90].map(d => <option key={d} value={d}>{d === 1 ? '1 dia' : `${d} dias`}</option>)}</select></label>
         </div>
         {!materialSelecionado.anexo && !materialSelecionado.dados.link && <p>Adicione um arquivo ou link ao material antes de compartilhar.</p>}
         <button disabled={ocupado || !alunoId || materialSelecionado.dados.status !== 'Ativo' ||

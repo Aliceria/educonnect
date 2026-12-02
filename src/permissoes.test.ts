@@ -72,7 +72,11 @@ async function cenario() {
     const usuario = await req('/usuarios', 'POST', conta);
     assert.equal(usuario.status, 201);
     let professor = await entrar(conta.email);
-    const disciplina = await criar('disciplinas', { nome: 'Matemática', descricao: 'Descrição reservada', status: 'Ativa' }, professor);
+    // A disciplina do professor já entra no catálogo ao cadastrá-lo.
+    const catalogo = (await req('/registros/disciplinas', 'GET', undefined, professor)).dados;
+    const disciplina = catalogo.find((d: { dados: { nome: string } }) => d.dados.nome === 'Matemática');
+    assert.ok(disciplina);
+    assert.equal((await req('/registros/disciplinas', 'POST', { dados: { nome: 'matematica', descricao: '', status: 'Ativa' } }, professor)).status, 409);
     await criar('avaliacoes', { nome: 'Prova', alunoId: alunos[0].id, disciplinaId: disciplina.id,
       data: '2026-01-05', nota: 8, notaMaxima: 10, mediaEscolar: 6, conteudos: '', dificuldades: '', reforcar: '' }, professor);
     async function alterar(permissoes: string[]) {
@@ -124,7 +128,7 @@ test('permissões bloqueiam rotas diretas, consultas auxiliares e relatórios em
     assert.equal(aulas.linhas.length, 1);
     assert.equal(aulas.linhas[0][4], '');
     const refs = (await c.req('/referencias', 'GET', undefined, c.professor())).dados;
-    assert.deepEqual(Object.keys(refs.aulas[0]).sort(), ['alunoId', 'data', 'id']);
+    assert.deepEqual(Object.keys(refs.aulas[0]).sort(), ['alunoId', 'data', 'id', 'status']);
     assert.ok(!JSON.stringify(refs).includes('reservado'));
     await c.alterar(['pagamentos']);
     assert.equal((await c.req('/registros/pagamentos', 'GET', undefined, c.professor())).status, 403);

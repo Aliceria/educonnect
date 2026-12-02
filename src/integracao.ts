@@ -1,4 +1,5 @@
 import { situacaoPagamento } from './modulos/Pagamentos.ts';
+import { idadeEm } from './formato.ts';
 import { ErroCadastro } from './modulos/Professores.ts';
 import type { Usuario } from './banco.ts';
 import type { Banco } from './banco.ts';
@@ -57,7 +58,7 @@ export function fontesDoBanco(banco: Banco): Fontes {
         professorId: a.professorId,
         responsavel: a.responsavel,
         status: a.status,
-        idade: a.idade,
+        idade: a.dataNascimento ? idadeEm(a.dataNascimento) : a.idade,
         serie: a.serie,
         escola: a.escola,
         modalidade: a.modalidade,
@@ -107,6 +108,6 @@ export function referencias(fontes: Fontes, usuario: Usuario) {
 }
 export function alunoValido(fontes: Fontes, usuario: Usuario, id: string) {
   const aluno = referencias(fontes, usuario).alunos.find((item) => item.id === id);
-  if (!aluno) throw new ErroCadastro('Aluno indisponível. O cadastro deve vir do módulo 1.');
+  if (!aluno) throw new ErroCadastro('Aluno não encontrado. Cadastre o aluno em Alunos antes de continuar.');
   return aluno;
 }

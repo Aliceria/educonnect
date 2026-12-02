@@ -202,7 +202,7 @@ export default function AgendaPeriodo({
     return (
       <section className="agenda-dia-lista" key={diaAtual}>
         <h4>{formatarData(diaAtual)}</h4>
-        {lista.length ? lista.map(renderAula) : <p>Nenhuma aula neste dia.</p>}
+        {lista.length ? lista.map(renderAula) : periodo === 'Semana' ? <small>Livre</small> : null}
       </section>
     );
   }
@@ -210,8 +210,8 @@ export default function AgendaPeriodo({
   return (
     <section className="cadastro agenda-periodo" aria-label="Agenda visual">
       <div className="cabecalho">
-        <h3>Agenda</h3>
-        <span>{aulasFiltradas.length} aula(s)</span>
+        <h3>Calendário</h3>
+        <span>{aulasFiltradas.length} {aulasFiltradas.length === 1 ? 'aula' : 'aulas'}</span>
       </div>
       <div className="agenda-filtros">
         <label>
@@ -289,13 +289,21 @@ export default function AgendaPeriodo({
                 .slice(0, 3)
                 .map(renderAula)}
               {aulasFiltradas.filter((aula) => aula.dados.data === diaAtual).length > 3 && (
-                <small>+{aulasFiltradas.filter((aula) => aula.dados.data === diaAtual).length - 3} aula(s)</small>
+                <small>+{aulasFiltradas.filter((aula) => aula.dados.data === diaAtual).length - 3} mais</small>
               )}
             </article>
           ))}
         </div>
       )}
-      {!aulasFiltradas.length && <p>Nenhuma aula corresponde aos filtros neste período.</p>}
+      {!aulasFiltradas.length && (
+        <p>
+          {busca || filtroAluno || filtroStatus
+            ? 'Nenhuma aula corresponde aos filtros neste período.'
+            : periodo === 'Dia'
+              ? 'Nenhuma aula neste dia.'
+              : 'Nenhuma aula neste período.'}
+        </p>
+      )}
 
       {selecionada && (
         <section className="agenda-detalhes" aria-label="Detalhes da aula">

@@ -8,7 +8,7 @@ import type { Dados, Usuario } from './banco.ts';
 import { fontesDoBanco, referencias } from './integracao.ts';
 import type { Fontes } from './integracao.ts';
 import { seguranca } from './modulos/Seguranca.ts';
-import { validarDisciplina, validarConteudo, validarAprendizado } from './modulos/Disciplinas.ts';
+import { validarDisciplina, validarConteudo, validarAprendizado, garantirDisciplinas } from './modulos/Disciplinas.ts';
 import { validarMaterial, guardarAnexo, compartilharMaterial, listarCompartilhamentos, referenciasMateriais } from './modulos/Materiais.ts';
 import { validarAvaliacao } from './modulos/Avaliacoes.ts';
 import { validarPresenca } from './modulos/Presenca.ts';
@@ -47,6 +47,8 @@ export function criarServidor(caminhoBanco: string, fontesExternas?: Fontes, pas
     permissoes: [],
     ativo: true,
   };
+  // Bancos existentes: as disciplinas dos professores passam a constar no catálogo.
+  garantirDisciplinas(banco, professores.listar().flatMap((p) => p.disciplinas), sistema);
   const temporizador =
     caminhoBanco === ':memory:'
       ? undefined
@@ -149,7 +151,7 @@ export function criarServidor(caminhoBanco: string, fontesExternas?: Fontes, pas
       if (publico && metodo === 'GET') {
         const leitor = acesso.sessao(cookie, lerConfiguracoes(banco).sessaoMinutos);
         const link = banco.db.prepare('SELECT * FROM compartilhamentos WHERE id=?').get(publico[1]);
-        if (!link || Date.now() - Date.parse(String(link.data)) > 7 * 86400000)
+        if (!link || Date.now() - Date.parse(String(link.data)) > Number(link.dias ?? 7) * 86400000)
           throw new ErroCadastro('Link expirado ou inválido.', 404);
         if (['Aluno', 'Responsável'].includes(leitor.perfil)) {
           if (leitor.alunoId !== link.alunoId || leitor.perfil !== link.destinatario)
@@ -209,6 +211,10 @@ export function criarServidor(caminhoBanco: string, fontesExternas?: Fontes, pas
         responder(200, responderPrivacidade(banco, usuario, solicitacao[1], corpo));
         return;
       }
+      if (caminho === '/api/auth/senha' && metodo === 'PUT') {
+        responder(200, await acesso.trocarSenha(corpo, usuario, cookie, req.socket.remoteAddress ?? 'local'));
+        return;
+      }
       if (caminho === '/api/auth/perfil' && metodo === 'PUT') {
         responder(200, transacao(() => acesso.perfil(corpo, usuario)));
         return;
@@ -232,10 +238,11 @@ export function criarServidor(caminhoBanco: string, fontesExternas?: Fontes, pas
         responder(200, {
           alunos: consulta('alunos', 'agendamento', 'planejamento', 'acompanhamento', 'pagamentos',
             'comunicacao', 'materiais', 'avaliacoes', 'presenca', 'relatorios', 'seguranca')
-            ? ref.alunos.map(a => ({ id: a.id, nome: a.nome, professorId: a.professorId, status: a.status }))
+            ? ref.alunos.map(a => ({ id: a.id, nome: a.nome, professorId: a.professorId, status: a.status,
+              modalidade: a.modalidade, disciplina: a.disciplina, temResponsavel: !!a.responsavel }))
             : [],
-          aulas: consulta('agendamento', 'planejamento', 'acompanhamento', 'materiais', 'presenca', 'pagamentos')
-            ? ref.aulas.map(a => ({ id: a.id, alunoId: a.alunoId, data: a.data })) : [],
+          aulas: consulta('agendamento', 'planejamento', 'acompanhamento', 'materiais', 'presenca', 'pagamentos', 'comunicacao')
+            ? ref.aulas.map(a => ({ id: a.id, alunoId: a.alunoId, data: a.data, status: a.status })) : [],
           professores: consulta('alunos', 'agendamento', 'professores', 'seguranca') ? professores
             .listar()
             .filter((p) => usuario.perfil === 'Administrador' || p.id === usuario.professorId)
@@ -351,6 +358,7 @@ export function criarServidor(caminhoBanco: string, fontesExternas?: Fontes, pas
             201,
             transacao(() => {
               const r = professores.criar(corpo);
+              garantirDisciplinas(banco, r.disciplinas, sistema);
               banco.evento(usuario, 'professores', 'Cadastro', r.id, { nome: r.nome });
               return r;
             }),
@@ -368,6 +376,7 @@ export function criarServidor(caminhoBanco: string, fontesExternas?: Fontes, pas
             200,
             transacao(() => {
               const r = professores.editar(id, corpo);
+              garantirDisciplinas(banco, r.disciplinas, sistema);
               banco.evento(usuario, 'professores', 'Alteração', id, { antes, depois: r });
               return r;
             }),
@@ -409,7 +418,7 @@ export function criarServidor(caminhoBanco: string, fontesExternas?: Fontes, pas
           modulo: 'comunicacao',
           validar: (d) => validarComunicacao(d, banco, usuario),
         },
-        disciplinas: { modulo: 'disciplinas', validar: validarDisciplina },
+        disciplinas: { modulo: 'disciplinas', validar: (d, id) => validarDisciplina(d, banco, id) },
         conteudos: {
           modulo: 'disciplinas',
           validar: (d, id) => validarConteudo(d, banco, usuario, id),

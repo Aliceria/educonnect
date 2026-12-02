@@ -134,7 +134,8 @@ test('API salva material e upload juntos, protege o acesso e evita compartilhame
       professorId: prof.id, telefone: '', email: '', responsavel: '', contatoResponsavel: '', emailResponsavel: '',
       parentesco: '', autorizacao: '', escola: '', serie: '', disciplina: 'Matemática', dificuldade: '', objetivo: 'Reforço',
       modalidade: 'Presencial', endereco: 'Rua Teste, 100', disponibilidade: '', observacoes: '', status: 'Ativo'}})).data;
-    const disciplina = (await req('/registros/disciplinas', 'POST', {dados: {nome: 'Matemática', descricao: '', status: 'Ativa'}})).data;
+    // Criada no catálogo junto com o cadastro do professor.
+    const disciplina = (await req('/registros/disciplinas', 'GET')).data.find((d: {dados: {nome: string}}) => d.dados.nome === 'Matemática');
     const dados = {nome: 'Lista', descricao: 'Frações', disciplinaId: disciplina.id, conteudoId: '',
       aulaId: '', alunoId: aluno.id, link: '', tipo: 'PDF', status: 'Ativo'};
     assert.equal((await req('/registros/materiais', 'POST', {dados, anexo: {nome: 'ruim.pdf', base64: 'texto'}})).status, 400);

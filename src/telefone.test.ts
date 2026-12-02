@@ -64,7 +64,7 @@ test('telefone do responsável aceita o mesmo formato dos demais telefones', () 
       );
     assert.throws(
       () => validarAluno({ ...menor, contatoResponsavel: '' }, banco, usuario),
-      /contatoResponsavel/,
+      /menor de idade.*telefone do responsável/,
     );
     assert.equal(
       validarAluno({ ...menor, contatoResponsavel: '(11) 99999-9999' }, banco, usuario)

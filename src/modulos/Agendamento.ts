@@ -215,14 +215,19 @@ export function validarAula(d: Dados, banco: Banco, usuario: Usuario, id?: strin
       throw new ErroCadastro('O planejamento precisa pertencer a esta aula.');
     }
   }
-  const link = texto({ ...d, link: d.link ?? '' }, 'link', false);
+  let link = texto({ ...d, link: d.link ?? '' }, 'link', false);
   if (link) {
+    // Links colados sem "https://" (ex.: meet.google.com/abc-defg-hij) são completados.
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(link)) link = `https://${link}`;
     try {
       const url = new URL(link);
-      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || !url.hostname.includes('.'))
         throw new Error();
+      link = url.href;
     } catch {
-      throw new ErroCadastro('Link de videochamada inválido. Use HTTP ou HTTPS sem credenciais.');
+      throw new ErroCadastro(
+        'Não reconhecemos o link da videochamada. Copie o endereço completo da sala, por exemplo meet.google.com/abc-defg-hij.',
+      );
     }
   }
   return {

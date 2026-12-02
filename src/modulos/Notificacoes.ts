@@ -73,7 +73,7 @@ export function listarNotificacoes(banco: Banco, usuario: Usuario, agora = new D
   } else if (pode('materiais')) {
     for (const material of registros('materiais')) {
       if (material.dados.status === 'Ativo' && recente('materiais', material.id)) adicionar(`material:${material.id}`, 'material', 'Novo material',
-        `${material.dados.nome} foi adicionado à biblioteca.`, 'Baixa');
+        `Material adicionado: ${material.dados.nome}.`, 'Baixa');
     }
   }
   if (pode('planejamento') && pode('agendamento')) {
@@ -88,9 +88,10 @@ export function listarNotificacoes(banco: Banco, usuario: Usuario, agora = new D
     }
   }
   function recente(tipo: string, id: string) {
-    const evento = banco.db.prepare("SELECT data FROM historico WHERE registroId=? AND modulo=? AND acao='Cadastro' ORDER BY id LIMIT 1").get(id, tipo);
-    // Registros antigos sem data de criação não geram um aviso de novidade.
-    if (!evento) return false;
+    const evento = banco.db.prepare("SELECT data,usuarioId FROM historico WHERE registroId=? AND modulo=? AND acao='Cadastro' ORDER BY id LIMIT 1").get(id, tipo);
+    // Registros antigos sem data de criação não geram um aviso de novidade,
+    // e ninguém é avisado do que acabou de cadastrar.
+    if (!evento || evento.usuarioId === usuario.id) return false;
     const idade = agora.getTime() - Date.parse(String(evento.data));
     return idade >= 0 && idade <= 30 * diaMs;
   }
