@@ -72,8 +72,8 @@ export function listarNotificacoes(banco: Banco, usuario: Usuario, agora = new D
       `${JSON.parse(String(m.dados)).nome} está disponível na sua área.`, 'Baixa');
   } else if (pode('materiais')) {
     for (const material of registros('materiais')) {
-      if (material.dados.status === 'Ativo' && recente('materiais', material.id)) adicionar(`material:${material.id}`, 'material', 'Novo material',
-        `Material adicionado: ${material.dados.nome}.`, 'Baixa');
+      if (material.dados.status === 'Ativo' && recente('materiais', material.id)) adicionar(`material:${material.id}`, 'material', 'Material adicionado',
+        `${material.dados.nome} — disponível em Materiais.`, 'Baixa');
     }
   }
   if (pode('planejamento') && pode('agendamento')) {
