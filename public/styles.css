@@ -939,3 +939,35 @@ html[data-contraste="alto"] progress::-moz-progress-bar { background: var(--hc-t
 }
 .lateral > .marca, .lateral > .conta { flex-shrink: 0; }
 html[data-contraste="reforcado"] .grupo-menu button:not([aria-current="page"]) { border-color: transparent; }
+
+/* ===== Financeiro ===== */
+.financeiro-indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 12px; margin: 16px 0 0; }
+.financeiro-indicadores > div { padding: 14px 16px; border: 1px solid var(--borda); border-left: 5px solid var(--muted); border-radius: 6px; background: #fbfcfc; }
+.financeiro-indicadores .recebido { border-left-color: #27663c; }
+.financeiro-indicadores .pendente { border-left-color: #245b99; }
+.financeiro-indicadores .atrasado { border-left-color: #a02424; }
+.financeiro-indicadores dt { margin: 0 0 6px; }
+.financeiro-indicadores dd { margin: 0; font-size: 1.571rem; font-weight: 700; color: #293b37; white-space: nowrap; }
+.financeiro-alerta { margin-top: 16px; padding: 12px 15px; border: 1px solid #c9a24a; border-radius: 6px; background: #fff8e5; color: #5c4300; }
+.financeiro-alerta ul { margin: 8px 0 0; padding-left: 18px; }
+.financeiro-situacao { display: inline-block; padding: 3px 9px; border-radius: 12px; border: 1px solid currentColor; font-weight: 700; white-space: nowrap; }
+.financeiro-situacao.recebido { color: #27663c; }
+.financeiro-situacao.pendente { color: #245b99; }
+.financeiro-situacao.vencido { color: #a02424; }
+.financeiro-saldos { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.financeiro-saldos progress { display: block; margin-top: 6px; }
+button.link { padding: 0; border: 0; background: none; color: var(--verde); text-decoration: underline; text-underline-offset: 3px; text-align: left; font-weight: 500; }
+button.link:hover:not(:disabled) { background: none; }
+.recibo { border: 2px solid var(--verde); }
+.recibo-valor { font-size: 1.857rem; font-weight: 700; color: var(--verde); margin: 0 0 8px; }
+.recibo-detalhes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px; margin: 16px 0; }
+.recibo-detalhes dd { margin: 4px 0 0; }
+.recibo-assinatura { margin-top: 32px; padding-top: 8px; border-top: 1px solid var(--borda); max-width: 18rem; }
+@media print {
+  body * { visibility: hidden; }
+  .recibo, .recibo * { visibility: visible; }
+  .recibo { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; }
+  .recibo .acoes { display: none; }
+}
+/* Cabeçalho de linha (primeira coluna) com aparência de célula comum. */
+tbody th { font-size: inherit; font-weight: 600; letter-spacing: 0; text-transform: none; color: inherit; background: transparent; }

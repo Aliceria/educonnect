@@ -64,7 +64,7 @@ async function cenario() {
       await criar('aulas', { alunoId: alunos[indice].id, data: '2026-01-05', hora: '10:00',
         duracaoMinutos: 60, status: 'Realizada', modalidade: 'Presencial', disciplina: 'Matemática',
         observacoes: '', pacoteId: '', originalId: '', conteudos: 'Conteúdo reservado', link: '', justificativa: '' });
-      await criar('pagamentos', { nome: 'Mensalidade ' + nome, alunoId: alunos[indice].id,
+      await criar('pagamentos', { tipo: 'Mensalidade', nome: 'Mensalidade ' + nome, alunoId: alunos[indice].id,
         pacoteId: '', valor: 100, vencimento: '2026-01-10', recebidoEm: '', status: 'Pendente', forma: 'Pix', comprovante: '' });
     }
     const conta = { nome: 'Professor Um', email: 'docente@example.test', senha: 'SenhaTeste123',

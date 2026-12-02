@@ -2,6 +2,10 @@ import { texto, numero, data, escolha } from '../banco.ts';
 import type { Banco, Dados, Usuario } from '../banco.ts';
 import { alunoDoUsuario } from './Alunos.ts';
 import { ErroCadastro } from './Professores.ts';
+import {
+  formasPagamento, hojeSaoPaulo, moeda, situacao, somar, tipoDaCobranca, tiposCobranca,
+} from '../financeiro.ts';
+import type { Movimento } from '../financeiro.ts';
 export function validarPacote(d: Dados, banco: Banco, usuario: Usuario, id?: string) {
   const alunoId = texto(d, 'alunoId');
   const alunoAnterior = id ? banco.buscar('pacotes', id, usuario).dados.alunoId : undefined;
@@ -30,29 +34,80 @@ export function validarPacote(d: Dados, banco: Banco, usuario: Usuario, id?: str
     politicaCancelamento: escolha(d, 'politicaCancelamento', ['Não cobrar', 'Cobrar']),
   };
 }
-export function validarPagamento(d: Dados, banco: Banco, usuario: Usuario) {
+export function validarPagamento(d: Dados, banco: Banco, usuario: Usuario, id?: string) {
   const alunoId = texto(d, 'alunoId');
   const aluno = alunoDoUsuario(banco, usuario, alunoId);
+  const tipo = escolha(d, 'tipo', [...tiposCobranca]);
   const pacoteId = texto(d, 'pacoteId', false);
-  if (pacoteId && banco.buscar('pacotes', pacoteId, usuario).dados.alunoId !== alunoId)
-    throw new ErroCadastro('Pacote de outro aluno.');
+  // Campo novo: clientes antigos podem não enviá-lo.
+  const aulaId = d.aulaId === undefined ? '' : texto(d, 'aulaId', false);
+  if (tipo === 'Pacote' && !pacoteId) throw new ErroCadastro('Selecione o pacote cobrado.');
+  if (tipo !== 'Pacote' && pacoteId)
+    throw new ErroCadastro('O pacote só se aplica a cobranças do tipo Pacote.');
+  if (tipo !== 'Aula avulsa' && aulaId)
+    throw new ErroCadastro('A aula só se aplica a cobranças do tipo Aula avulsa.');
+  const pacote = pacoteId ? banco.buscar('pacotes', pacoteId, usuario) : null;
+  if (pacote && pacote.dados.alunoId !== alunoId) throw new ErroCadastro('Pacote de outro aluno.');
+  if (aulaId && banco.buscar('aulas', aulaId, usuario).dados.alunoId !== alunoId)
+    throw new ErroCadastro('Aula de outro aluno.');
   const status = escolha(d, 'status', ['Pendente', 'Recebido', 'Vencido']);
   const recebidoEm = status === 'Recebido' ? data(d, 'recebidoEm') : '';
-  if (recebidoEm > new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }))
+  if (recebidoEm > hojeSaoPaulo())
     throw new ErroCadastro('Recebimento não pode estar no futuro.');
-  return {
+  // A forma é obrigatória ao receber; numa cobrança pendente pode ficar em branco.
+  const forma = status === 'Recebido' || texto(d, 'forma', false)
+    ? escolha(d, 'forma', [...formasPagamento]) : '';
+  const valor = valorMonetario(d);
+  if (valor <= 0) throw new ErroCadastro('O valor deve ser maior que zero.');
+  const vencimento = data(d, 'vencimento');
+  const dados = {
     nome: texto(d, 'nome'),
+    tipo,
     alunoId,
     professorId: aluno.dados.professorId,
     pacoteId,
-    valor: valorMonetario(d),
-    vencimento: data(d, 'vencimento'),
+    aulaId,
+    valor,
+    vencimento,
     recebidoEm,
-    status: situacaoPagamento({ ...d, status }),
-    forma: texto(d, 'forma'),
+    status: situacaoPagamento({ status, vencimento }),
+    forma,
     comprovante: texto(d, 'comprovante', false),
   };
+  conferirDuplicidade(banco, dados, id);
+  if (pacote) {
+    const pago = somar(outrosPagamentos(banco, alunoId, id)
+      .filter((p) => p.pacoteId === pacoteId) as unknown as Movimento[]);
+    if (Math.round((pago + valor) * 100) > Math.round(Number(pacote.dados.valor) * 100))
+      throw new ErroCadastro(
+        `As cobranças deste pacote passariam do valor contratado (${moeda(Number(pacote.dados.valor))}). Já cobrado: ${moeda(pago)}.`,
+        409,
+      );
+  }
+  return dados;
 }
+
+// Cobranças do aluno, de qualquer autor, exceto a que está sendo editada.
+function outrosPagamentos(banco: Banco, alunoId: string, id?: string): Array<Record<string, unknown> & { id: string }> {
+  return banco.db
+    .prepare("SELECT id, dados FROM registros WHERE tipo='pagamentos' AND json_extract(dados,'$.alunoId')=? AND id<>?")
+    .all(alunoId, id ?? '')
+    .map((r) => ({ ...(JSON.parse(String(r.dados)) as Record<string, unknown>), id: String(r.id) }));
+}
+
+function conferirDuplicidade(banco: Banco, d: Dados, id?: string) {
+  const outros = outrosPagamentos(banco, String(d.alunoId), id);
+  const mes = String(d.vencimento).slice(0, 7);
+  if (d.tipo === 'Mensalidade' && outros.some((p) => p.tipo === 'Mensalidade' && String(p.vencimento).startsWith(mes)))
+    throw new ErroCadastro(
+      `Já existe mensalidade de ${mes.split('-').reverse().join('/')} para este aluno.`, 409);
+  if (d.aulaId && outros.some((p) => p.aulaId === d.aulaId))
+    throw new ErroCadastro('Esta aula já tem cobrança registrada.', 409);
+  if (outros.some((p) => tipoDaCobranca(p) === d.tipo && Number(p.valor) === d.valor &&
+      p.vencimento === d.vencimento && (p.pacoteId ?? '') === d.pacoteId))
+    throw new ErroCadastro('Já existe uma cobrança igual (mesmo tipo, valor e vencimento) para este aluno.', 409);
+}
+
 export function saldoPacote(banco: Banco, usuario: Usuario, id: string) {
   const p = banco.buscar('pacotes', id, usuario);
   const aulas = banco.listar('aulas', usuario).filter((a) => a.dados.pacoteId === id);
@@ -82,9 +137,5 @@ function valorMonetario(d: Dados) {
   return valor;
 }
 export function situacaoPagamento(d: Dados) {
-  if (d.status === 'Recebido') return 'Recebido';
-  return String(d.vencimento) <
-    new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
-    ? 'Vencido'
-    : 'Pendente';
+  return situacao(d);
 }

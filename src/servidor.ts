@@ -234,7 +234,7 @@ export function criarServidor(caminhoBanco: string, fontesExternas?: Fontes, pas
             'comunicacao', 'materiais', 'avaliacoes', 'presenca', 'relatorios', 'seguranca')
             ? ref.alunos.map(a => ({ id: a.id, nome: a.nome, professorId: a.professorId, status: a.status }))
             : [],
-          aulas: consulta('agendamento', 'planejamento', 'acompanhamento', 'materiais', 'presenca')
+          aulas: consulta('agendamento', 'planejamento', 'acompanhamento', 'materiais', 'presenca', 'pagamentos')
             ? ref.aulas.map(a => ({ id: a.id, alunoId: a.alunoId, data: a.data })) : [],
           professores: consulta('alunos', 'agendamento', 'professores', 'seguranca') ? professores
             .listar()
@@ -252,7 +252,8 @@ export function criarServidor(caminhoBanco: string, fontesExternas?: Fontes, pas
               }))
             : [],
           pacotes: consulta('agendamento', 'pagamentos')
-            ? banco.listar('pacotes', usuario).map((p) => ({ id: p.id, nome: p.dados.nome })) : [],
+            ? banco.listar('pacotes', usuario).map((p) => ({ id: p.id, nome: p.dados.nome,
+              alunoId: p.dados.alunoId })) : [],
           pagamentos: consulta('pagamentos') ? ref.pagamentos : [],
         });
         return;
@@ -403,7 +404,7 @@ export function criarServidor(caminhoBanco: string, fontesExternas?: Fontes, pas
           validar: (d) => validarNecessidade(d, banco, usuario),
         },
         pacotes: { modulo: 'pagamentos', validar: (d, id) => validarPacote(d, banco, usuario, id) },
-        pagamentos: { modulo: 'pagamentos', validar: (d) => validarPagamento(d, banco, usuario) },
+        pagamentos: { modulo: 'pagamentos', validar: (d, id) => validarPagamento(d, banco, usuario, id) },
         comunicacoes: {
           modulo: 'comunicacao',
           validar: (d) => validarComunicacao(d, banco, usuario),

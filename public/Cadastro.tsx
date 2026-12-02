@@ -224,7 +224,8 @@ export default function Cadastro({
                   : !c.opcional;
                 const opcoes = (referencias[c.fonte ?? ''] ?? []).filter(
                   (r) =>
-                    (!c.depende || r.dados?.[c.depende] === form[c.depende]) &&
+                    (!c.depende ||
+                      (r.dados?.[c.depende] ?? (r as Record<string, unknown>)[c.depende]) === form[c.depende]) &&
                     r.id !== editando?.id,
                 );
                 const ajudas = [

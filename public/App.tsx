@@ -27,7 +27,7 @@ const modulos = [
   { id: 'agendamento', nome: 'Agenda', tela: Agendamento },
   { id: 'planejamento', nome: 'Planejamento', tela: Planejamento },
   { id: 'acompanhamento', nome: 'Acompanhamento', tela: Acompanhamento },
-  { id: 'pagamentos', nome: 'Pagamentos', tela: Pagamentos },
+  { id: 'pagamentos', nome: 'Financeiro', tela: Pagamentos },
   { id: 'comunicacao', nome: 'Comunicação', tela: Comunicacao },
   { id: 'areaProfessor', nome: 'Minha área', tela: AreaProfessor },
   { id: 'dashboard', nome: 'Dashboard', tela: Dashboard },
